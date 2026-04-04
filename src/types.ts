@@ -1,0 +1,108 @@
+declare global {
+  interface Window {
+    DynRun?: (id: string) => void;
+  }
+}
+
+/** A map of named functions registered via dyn.register(). */
+export type FunctionRegistry = Map<string, Function>;
+
+/** Instance-scoped state shared across all Dyn internals. */
+export interface DynContext {
+  registry: FunctionRegistry;
+  aliases: Map<string, string>;
+  streamCache: Map<string, any>;
+}
+
+export function createDynContext(registry?: FunctionRegistry): DynContext {
+  return {
+    registry: registry ?? new Map(),
+    aliases: new Map(),
+    streamCache: new Map(),
+  };
+}
+
+export enum DynStreamTypes {
+  RECORD = 'record',
+  PLATE = 'plate',
+  DYN = 'dyn',
+}
+
+export interface Type {
+  Name: string;
+  Id: DynStreamTypes;
+}
+
+export interface PlateObjItem {
+  value: any;
+  isArray: boolean;
+  arrayValues: any[];
+  recordIndexPath: string;
+}
+
+export interface PlateObj {
+  Props: Record<string, PlateObjItem>;
+  RecordDepth: string | undefined;
+  Template: string;
+  Render: string;
+}
+
+/** Shape function: raw text → parsed record array */
+export type ShapeFunction = (raw: string) => any[];
+
+/** Filter function: records → filtered records */
+export type FilterFunction = (records: any) => any;
+
+/** Result of parsing a template — immutable after creation */
+export interface ParsedPlate {
+  template: string;
+  tokenMap: Record<string, PlateObjItem>;
+  recordDepth: string | undefined;
+  subDyns: HTMLElement[];
+  plateKey: string;
+}
+
+/** Result of binding a record to a parsed template */
+export interface BoundPlate {
+  template: string;
+  props: Record<string, PlateObjItem>;
+  recordDepth: string | undefined;
+}
+
+/** One unit of rendered output, target-agnostic */
+export interface RenderUnit {
+  output: string;
+  guid: string;
+  recordIndices: number[];
+  scriptContent: string | null;
+  plateKey: string;
+}
+
+/**
+ * Generic renderer interface.
+ * TUnit is the intermediate render unit type (e.g. RenderUnit for HTML).
+ * THost is the output target (e.g. HTMLElement for DOM).
+ */
+export interface DynRenderer<TUnit, THost> {
+  render(parsed: ParsedPlate, record: any, recordIndices: number[], index: number): TUnit;
+  writeAll(host: THost, units: TUnit[], subDyns: HTMLElement[]): PendingScript[];
+}
+
+/** Script extracted from a rendered plate, to be fired after DOM insertion */
+export interface PendingScript {
+  content: string;
+  id: string;
+}
+
+// Re-export all error types for single-import-surface convenience
+export {
+  DynError,
+  DynBindError,
+  DynValidationError,
+  DynRecordError,
+  DynRenderError,
+  DynStreamError,
+  DynAliasError,
+  DynNodeError,
+  DynPlateError,
+} from './DynError';

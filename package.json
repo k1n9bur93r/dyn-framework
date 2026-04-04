@@ -1,0 +1,42 @@
+{
+  "name": "dyn-framework",
+  "version": "1.0.0",
+  "description": "A declarative HTML-attribute-driven templating system",
+  "type": "module",
+  "main": "./dist/dyn.cjs",
+  "module": "./dist/dyn.mjs",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/dyn.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/dyn.cjs"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && tsc -p tsconfig.build.json",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "typescript": "^5.5.3",
+    "vite": "^5.4.11"
+  },
+  "keywords": [
+    "templating",
+    "dom",
+    "data-binding",
+    "html",
+    "declarative"
+  ],
+  "license": "MIT"
+}
