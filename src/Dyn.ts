@@ -63,10 +63,21 @@ export class Dyn {
     return this.trees;
   }
 
-  /** Release all cached state (aliases, fetched streams). */
+  /** Release all cached state (aliases, fetched streams, injected styles). */
   destroy(): void {
     this.ctx.aliases.clear();
     this.ctx.streamCache.clear();
+    this.ctx.plateScopes.clear();
+    // Remove injected <style data-dyn-scope-id="..."> tags so a re-scan
+    // starts from a clean slate.
+    for (const id of this.ctx.injectedScopes) {
+      document
+        .querySelectorAll(
+          `style[data-dyn-scope-id="${id}"], style[data-dyn-scope-id="${id}-global"]`,
+        )
+        .forEach((el) => el.remove());
+    }
+    this.ctx.injectedScopes.clear();
     this.trees.length = 0;
   }
 
