@@ -1,0 +1,251 @@
+[
+  {
+    "id": "hero",
+    "mode": "scroll",
+    "theme": { "--accent": "#60a5fa" },
+    "stages": [
+      { "kind": "ingredient", "title": "Your data.", "sub": "posts.json", "dyn": "", "record": "./data/posts.json", "plate": null },
+      { "kind": "ingredient", "title": "Your template.", "sub": "PostCard.html", "dyn": "", "record": null, "plate": "./templates/PostCard.html" },
+      { "kind": "tag", "dyn": null, "record": null, "plate": null },
+      { "kind": "tag", "dyn": "", "record": null, "plate": null },
+      { "kind": "tag", "dyn": "", "record": null, "plate": "./templates/PostCard.html" },
+      { "kind": "tag", "dyn": "", "record": "./data/posts.json", "plate": "./templates/PostCard.html" },
+      { "kind": "tag", "dyn": "n...0", "record": "./data/posts.json", "plate": "./templates/PostCard.html" }
+    ]
+  },
+  {
+    "id": "selectors",
+    "num": 2,
+    "kicker": "Chapter 2 — which items?",
+    "mode": "arrows",
+    "title": "Okay — but can I pick what to show?",
+    "blurb": "Pick which items to render right in the dyn attribute — an index, a range, or a helper like shuffle. The selector lives in the markup, so reading the template tells you exactly what ends up on screen.",
+    "theme": { "--accent": "#f59e0b" },
+    "stages": [
+      { "kind": "chip", "label": "0",          "dyn": "0",          "caption": "An index. Renders just that one item.",                                  "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "2",          "dyn": "2",          "caption": "Any index works the same way.",                                          "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "n",          "dyn": "n",          "caption": "n is the last item — saves you a .length - 1.",                          "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "n-1",        "dyn": "n-1",        "caption": "Basic math works right in the attribute.",                               "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "0...n",      "dyn": "0...n",      "caption": "A range renders every item between the two ends. The template stays the same.", "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "n...0",      "dyn": "n...0",      "caption": "Reverse the range to reverse the order.",                                "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "1...4",      "dyn": "1...4",      "caption": "Slices are ranges that don't span the whole list.",                      "record": "ch2posts", "plate": "./templates/PostCard.html" },
+      { "kind": "chip", "label": "shuffle(3)", "dyn": "shuffle(3)", "caption": "Built-in helpers like shuffle plug in where an index would go.",         "record": "ch2posts", "plate": "./templates/PostCard.html" }
+    ]
+  },
+  {
+    "id": "reuse",
+    "num": 3,
+    "kicker": "Chapter 3 — reuse",
+    "mode": "arrows",
+    "title": "What about reuse?",
+    "theme": { "--accent": "#14b8a6" },
+    "stages": [
+      {
+        "kind": "ch3",
+        "label": "one mount",
+        "caption": "One dyn, one render. The starting point.",
+        "code": "<div dyn\n  record=\"./data/posts.json\"\n  plate=\"./templates/PostCard.html\"\n/>",
+        "aliases": null,
+        "mounts": [
+          { "dyn": "0...n", "record": "./data/posts.json", "plate": "./templates/PostCard.html" }
+        ]
+      },
+      {
+        "kind": "ch3",
+        "label": "two mounts",
+        "caption": "Same plate, different data. Two mounts, no duplication.",
+        "code": "<div dyn\n  record=\"./data/posts.json\"\n  plate=\"./templates/PostCard.html\"\n/>\n\n<div dyn\n  record=\"./data/drafts.json\"\n  plate=\"./templates/PostCard.html\"\n/>",
+        "aliases": null,
+        "mounts": [
+          { "dyn": "0...n", "record": "./data/posts.json",  "plate": "./templates/PostCard.html" },
+          { "dyn": "0...n", "record": "./data/drafts.json", "plate": "./templates/PostCard.html" }
+        ]
+      },
+      {
+        "kind": "ch3",
+        "label": "add alias",
+        "caption": "Give a file a short name with `as alias`, and you can refer to it by that name anywhere on the page.",
+        "code": "<link dyn href=\"./data/posts.json as posts\" />\n<link dyn href=\"./data/drafts.json as drafts\" />\n<link dyn href=\"./templates/PostCard.html as card\" />\n\n<div dyn\n  record=\"./data/posts.json\"\n  plate=\"./templates/PostCard.html\"\n/>\n\n<div dyn\n  record=\"./data/drafts.json\"\n  plate=\"./templates/PostCard.html\"\n/>",
+        "aliases": {
+          "posts":  "./data/posts.json",
+          "drafts": "./data/drafts.json",
+          "card":   "./templates/PostCard.html"
+        },
+        "mounts": [
+          { "dyn": "0...n", "record": "./data/posts.json",  "plate": "./templates/PostCard.html" },
+          { "dyn": "0...n", "record": "./data/drafts.json", "plate": "./templates/PostCard.html" }
+        ]
+      },
+      {
+        "kind": "ch3",
+        "label": "use alias",
+        "caption": "With aliases in place, the mounts get short and easy to read — render posts here, render drafts there.",
+        "code": "<link dyn href=\"./data/posts.json as posts\" />\n<link dyn href=\"./data/drafts.json as drafts\" />\n<link dyn href=\"./templates/PostCard.html as card\" />\n\n<div dyn record=\"posts\"  plate=\"card\" />\n<div dyn record=\"drafts\" plate=\"card\" />",
+        "aliases": {
+          "posts":  "./data/posts.json",
+          "drafts": "./data/drafts.json",
+          "card":   "./templates/PostCard.html"
+        },
+        "mounts": [
+          { "dyn": "0...n", "record": "posts",  "plate": "card" },
+          { "dyn": "0...n", "record": "drafts", "plate": "card" }
+        ]
+      },
+      {
+        "kind": "ch3",
+        "label": "reuse x3",
+        "caption": "The plate is the component. Mount it as many times as you need, with whatever selector fits.",
+        "code": "<link dyn href=\"./data/posts.json as posts\" />\n<link dyn href=\"./data/drafts.json as drafts\" />\n<link dyn href=\"./templates/PostCard.html as card\" />\n\n<div dyn record=\"posts\"  plate=\"card\" />\n<div dyn record=\"drafts\" plate=\"card\" />\n<div dyn record=\"posts\"  plate=\"card\" />",
+        "aliases": {
+          "posts":  "./data/posts.json",
+          "drafts": "./data/drafts.json",
+          "card":   "./templates/PostCard.html"
+        },
+        "mounts": [
+          { "dyn": "n...0",     "record": "posts",  "plate": "card" },
+          { "dyn": "0...n",     "record": "drafts", "plate": "card" },
+          { "dyn": "shuffle(3)", "record": "posts", "plate": "card" }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "reality",
+    "num": 4,
+    "kicker": "Chapter 4 — reality",
+    "mode": "arrows",
+    "title": "My data never matches my template.",
+    "theme": { "--accent": "#a855f7" },
+    "stages": [
+      {
+        "kind": "ch4",
+        "label": "raw",
+        "caption": "Here's what the endpoint actually returns. We haven't told Dyn how to read it yet.",
+        "code": "<div dyn record=\"./data/raw-api.json\" />",
+        "js": null,
+        "dyn": "", "record": "./data/raw-api.json", "plate": null, "shape": null, "filter": null
+      },
+      {
+        "kind": "ch4",
+        "label": "add plate",
+        "caption": "Hook up the template anyway. It renders, but the field names don't match the data, so the cards come out empty.",
+        "code": "<div dyn\n  record=\"./data/raw-api.json\"\n  plate=\"./templates/PostCard.html\"\n/>",
+        "js": null,
+        "dyn": "", "record": "./data/raw-api.json", "plate": "./templates/PostCard.html", "shape": null, "filter": null
+      },
+      {
+        "kind": "ch4",
+        "label": "shape",
+        "caption": "Write a shape function that maps the raw response into the fields the template expects. Dyn runs it before rendering.",
+        "code": "<div dyn=\"0...n\"\n  record=\"./data/raw-api.json\"\n  plate=\"./templates/PostCard.html\"\n  shape=\"normalize\"\n/>",
+        "js": "function normalize(raw) {\n  const parsed = JSON.parse(raw);\n  return parsed.data.items.map(item => ({\n    title:   item.post_title,\n    date:    new Date(item.posted_on).toLocaleDateString(),\n    label:   item.category.label,\n    excerpt: item.summary_raw,\n    state:   item.state,\n  }));\n}",
+        "dyn": "0...n", "record": "./data/raw-api.json", "plate": "./templates/PostCard.html", "shape": "normalize", "filter": null
+      },
+      {
+        "kind": "ch4",
+        "label": "filter: published",
+        "caption": "shape transforms the data. filter picks which records to render. Both are just functions you register by name.",
+        "code": "<div dyn=\"0...n\"\n  record=\"./data/raw-api.json\"\n  plate=\"./templates/PostCard.html\"\n  shape=\"normalize\"\n  filter=\"published\"\n/>",
+        "js": "function normalize(raw) {\n  const parsed = JSON.parse(raw);\n  return parsed.data.items.map(item => ({\n    title:   item.post_title,\n    date:    new Date(item.posted_on).toLocaleDateString(),\n    label:   item.category.label,\n    excerpt: item.summary_raw,\n    state:   item.state,\n  }));\n}\n\nfunction published(items) {\n  return items.filter(i => i.state === 'published');\n}",
+        "dyn": "0...n", "record": "./data/raw-api.json", "plate": "./templates/PostCard.html", "shape": "normalize", "filter": "published"
+      },
+      {
+        "kind": "ch4",
+        "label": "filter: drafts",
+        "caption": "Same source, different filter. Swap one attribute to switch the view.",
+        "code": "<div dyn=\"0...n\"\n  record=\"./data/raw-api.json\"\n  plate=\"./templates/PostCard.html\"\n  shape=\"normalize\"\n  filter=\"drafts\"\n/>",
+        "js": "function normalize(raw) {\n  const parsed = JSON.parse(raw);\n  return parsed.data.items.map(item => ({\n    title:   item.post_title,\n    date:    new Date(item.posted_on).toLocaleDateString(),\n    label:   item.category.label,\n    excerpt: item.summary_raw,\n    state:   item.state,\n  }));\n}\n\nfunction drafts(items) {\n  return items.filter(i => i.state === 'draft');\n}",
+        "dyn": "0...n", "record": "./data/raw-api.json", "plate": "./templates/PostCard.html", "shape": "normalize", "filter": "drafts"
+      }
+    ]
+  },
+  {
+    "id": "nesting",
+    "num": 5,
+    "kicker": "Chapter 5 — nesting",
+    "mode": "arrows",
+    "title": "Real apps have nesting.",
+    "theme": { "--accent": "#f43f5e" },
+    "stages": [
+      {
+        "kind": "ch5",
+        "label": "authors",
+        "caption": "Start with a flat list — one record per author.",
+        "code": "<div dyn=\"0...n\"\n  record=\"./data/authors.json\"\n  plate=\"./templates/AuthorFlat.html\"\n/>",
+        "dyn": "0...n", "record": "./data/authors.json", "plate": "./templates/AuthorFlat.html",
+        "depth": 1
+      },
+      {
+        "kind": "ch5",
+        "label": "+ posts",
+        "caption": "Drop a dyn inside the plate to render each author's posts. The dotted path posts.title says: step into the posts array and pull out title.",
+        "code": "<!-- AuthorPosts.html -->\n<article>\n  <h3>{{name}}</h3>\n  <div dyn=\"0...n\">\n    <span>{{posts.title}}</span>\n  </div>\n</article>",
+        "dyn": "0...n", "record": "./data/authors.json", "plate": "./templates/AuthorPosts.html",
+        "depth": 2
+      },
+      {
+        "kind": "ch5",
+        "label": "+ tags",
+        "caption": "Same idea, one layer deeper. Each nested dyn sees only its own slice of the data.",
+        "code": "<!-- AuthorFull.html -->\n<article>\n  <h3>{{name}}</h3>\n  <div dyn=\"0...n\">\n    <span>{{posts.title}}</span>\n    <div dyn=\"0...n\">\n      <span>{{posts.tags.name}}</span>\n    </div>\n  </div>\n</article>",
+        "dyn": "0...n", "record": "./data/authors.json", "plate": "./templates/AuthorFull.html",
+        "depth": 3
+      }
+    ]
+  },
+  {
+    "id": "live",
+    "num": 6,
+    "kicker": "Chapter 6 — live",
+    "mode": "arrows",
+    "title": "Your data doesn't have to be static.",
+    "theme": { "--accent": "#818cf8" },
+    "stages": [
+      {
+        "kind": "ch6live",
+        "label": "declare",
+        "caption": "Add the `live` keyword to the import. Any element that renders this alias can now be updated from JS.",
+        "code": "<link dyn href=\"./data/posts.json as posts\" live />\n<div dyn=\"0...n\"\n  record=\"posts\"\n  plate=\"./templates/PostCard.html\"\n/>",
+        "codelang": "html"
+      },
+      {
+        "kind": "ch6live",
+        "label": "mutate",
+        "caption": "Assign to a field through Dyn.posts and the cards bound to it re-render automatically. No refetch, no rebuild.",
+        "code": "Dyn.posts[0].title = \"Hello, live world!\"",
+        "codelang": "javascript"
+      },
+      {
+        "kind": "ch6live",
+        "label": "try it",
+        "caption": "Click a card to select it, then type to edit its title. The card updates as you type.",
+        "code": null,
+        "codelang": null
+      }
+    ]
+  },
+  {
+    "id": "extras",
+    "num": 7,
+    "kicker": "Chapter 6 — extras",
+    "mode": "arrows",
+    "title": "A few more things.",
+    "theme": { "--accent": "#10b981" },
+    "stages": [
+      {
+        "kind": "ch6",
+        "label": "no plate",
+        "caption": "Leave the plate off and Dyn drops each record straight into the page. Handy when you just want to see what you're working with.",
+        "code": "<div dyn=\"0...n\"\n  record=\"./data/posts.json\"\n/>",
+        "dyn": "0...n", "record": "./data/posts.json"
+      },
+      {
+        "kind": "ch6",
+        "label": "broken path",
+        "caption": "If the file is missing, Dyn sets data-dyn-state=\"error\" on the element. Style that attribute however you like and you've got your error state.",
+        "code": "<div dyn=\"0...n\"\n  record=\"./nope.json\"\n/>\n\n<!-- CSS -->\n[data-dyn-state=\"error\"]::before {\n  content: '⚠ could not load record';\n}",
+        "dyn": "0...n", "record": "./nope.json"
+      }
+    ]
+  }
+]

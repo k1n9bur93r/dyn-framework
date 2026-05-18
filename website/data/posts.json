@@ -1,0 +1,20 @@
+[
+  {
+    "label": "Guide",
+    "title": "Getting Started with Dyn",
+    "date": "Jan 15, 2025",
+    "excerpt": "Learn how to set up your first Dyn component in minutes. No build step, no config — just HTML attributes."
+  },
+  {
+    "label": "Tutorial",
+    "title": "Working with Records",
+    "date": "Feb 3, 2025",
+    "excerpt": "Explore index expressions, filtering, and how to select exactly the records you need from any data source."
+  },
+  {
+    "label": "Advanced",
+    "title": "Building Plate Templates",
+    "date": "Mar 12, 2025",
+    "excerpt": "Compose reusable HTML templates and connect them to your data sources with a single attribute."
+  }
+]

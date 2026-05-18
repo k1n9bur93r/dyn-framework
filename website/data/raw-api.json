@@ -1,0 +1,48 @@
+{
+  "status": "ok",
+  "meta": { "total": 5, "next_cursor": null },
+  "data": {
+    "items": [
+      {
+        "uid": "p_001",
+        "post_title": "Streaming records the right way",
+        "posted_on": "2025-03-14T10:30:00Z",
+        "category": { "slug": "guide", "label": "Guide" },
+        "summary_raw": "How to stop fetching the same JSON twice.",
+        "state": "published"
+      },
+      {
+        "uid": "p_002",
+        "post_title": "Filter composition gotchas",
+        "posted_on": "2025-04-02T09:15:00Z",
+        "category": { "slug": "advanced", "label": "Advanced" },
+        "summary_raw": "What happens when shape and filter disagree.",
+        "state": "draft"
+      },
+      {
+        "uid": "p_003",
+        "post_title": "Why there is no virtual DOM",
+        "posted_on": "2025-02-28T16:45:00Z",
+        "category": { "slug": "deep-dive", "label": "Deep Dive" },
+        "summary_raw": "The browser already has one. We just use it.",
+        "state": "published"
+      },
+      {
+        "uid": "p_004",
+        "post_title": "Aliases vs imports",
+        "posted_on": "2025-04-10T12:00:00Z",
+        "category": { "slug": "tutorial", "label": "Tutorial" },
+        "summary_raw": "A rambling comparison that needs editing.",
+        "state": "draft"
+      },
+      {
+        "uid": "p_005",
+        "post_title": "Spotlight animations with CSS masks",
+        "posted_on": "2025-01-22T08:00:00Z",
+        "category": { "slug": "guide", "label": "Guide" },
+        "summary_raw": "A fifty-line RAF loop and a radial-gradient.",
+        "state": "published"
+      }
+    ]
+  }
+}
