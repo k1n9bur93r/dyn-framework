@@ -16,6 +16,7 @@ Dyn is a declarative HTML-attribute-driven templating system. You describe *what
 - [Scope & Inheritance](#scope--inheritance)
 - [Aliases](#aliases)
 - [Scripts in Plates](#scripts-in-plates)
+- [Styles in Plates](#styles-in-plates)
 - [The JavaScript API](#the-javascript-api)
 - [Lifecycle & State](#lifecycle--state)
 - [Caching](#caching)
@@ -506,6 +507,103 @@ Relative `import` paths inside plate scripts are resolved against the page origi
 
 ---
 
+## Styles in Plates
+
+A plate can contain `<style>` tags or `<link rel="stylesheet">` references. By default, these styles are **scoped to the plate** — selectors are rewritten so they only match elements belonging to that plate, eliminating collisions with other plates and the host page.
+
+```html
+<!-- plates/Card.html -->
+<div class="card">
+    <h2 class="title">{{title}}</h2>
+    <p class="body">{{body}}</p>
+</div>
+<style>
+    .card  { border: 1px solid #ddd; padding: 1rem; border-radius: 6px; }
+    .title { font-size: 1.25rem; margin: 0 0 .5rem; }
+    .body  { color: #555; }
+    .card:hover { border-color: #888; }
+</style>
+```
+
+A second plate can use the same class names without interfering — each plate gets its own scope id, and selectors are matched only within that scope.
+
+### How Scoping Works
+
+During plate parsing:
+
+1. Every element rendered by the plate is stamped with a `data-dyn-scope="<id>"` attribute.
+2. The plate's CSS is extracted, its selectors are rewritten with `[data-dyn-scope~="<id>"]`, and the rewritten stylesheet is injected into `<head>` **once** per plate — even if 1,000 cards are rendered.
+3. The original `<style>` / `<link>` tags are removed from the rendered output (no duplicate `<style>` per record).
+
+So `.card:hover` becomes `.card[data-dyn-scope~="dyn-1q8s4r"]:hover` and only matches `.card` elements that this plate rendered.
+
+Plates loaded by the same `plate=` URL or `#selector` share a scope id (one stylesheet, many instances). Inline plates each get a fresh scope id.
+
+### External Stylesheets
+
+`<link rel="stylesheet">` inside a plate is fetched, scoped, and injected the same way:
+
+```html
+<!-- plates/Card.html -->
+<link rel="stylesheet" href="./css/card.css">
+<div class="card">
+    <h2 class="title">{{title}}</h2>
+</div>
+```
+
+The fetched CSS file goes through the same cache as records and plates — request it from ten different plates and the network sees it once.
+
+### Escape Hatches
+
+**Global stylesheet** — add the `global` attribute to opt out of scoping entirely:
+
+```html
+<style global>
+    /* Applies everywhere, like a regular page-level stylesheet. */
+    :root { --brand: #4f46e5; }
+</style>
+
+<link rel="stylesheet" href="./css/reset.css" global>
+```
+
+**Per-selector `:global(...)`** — selectively pierce the scope for a single selector:
+
+```html
+<style>
+    /* Scoped: only this plate's .card. */
+    .card { padding: 1rem; }
+
+    /* Unscoped: any .dark-mode anywhere, then this plate's .card. */
+    :global(.dark-mode) .card { background: #222; }
+</style>
+```
+
+**Token-bearing styles** — a `<style>` that contains `{{tokens}}` is left in place and rendered per instance (legacy behaviour). This keeps record-driven dynamic CSS working:
+
+```html
+<div class="bar" style="width:{{percent}}%"></div>
+<style>
+    /* This won't be scoped — it contains {{...}} and renders per record. */
+    .bar { background: {{color}}; }
+</style>
+```
+
+### What's Left Alone
+
+`@keyframes`, `@font-face`, `@page`, `@property`, `@counter-style`, and `@font-feature-values` are not scoped — their bodies aren't selectors, and rewriting them would break the rules. `@media`, `@supports`, and `@container` ARE recursed into, so rules inside them get scoped normally.
+
+### Cleanup
+
+`dyn.destroy()` removes every injected `<style data-dyn-scope-id="...">` tag from `<head>` along with clearing the fetch cache and scope registry, so a re-scan starts clean.
+
+### Limitations
+
+- **CSS Nesting** (`.a { &:hover { ... } }`) is parsed but not specially handled — the inner rule will be scoped as if it were a top-level rule. If you depend on nested syntax, flatten it for now.
+- **`:global(...)` with comma-separated selectors** is not expanded — pass a single selector inside the parens.
+- The CSS parser (`css-tree`, ~63 kB gzipped) is lazy-loaded the first time a plate has CSS to scope. Plates with no styles pay nothing.
+
+---
+
 ## The JavaScript API
 
 The `Dyn` class is the programmatic entry point. For most pages, `DynPages.init()` handles everything, but the class is available for explicit control.
@@ -615,9 +713,14 @@ You can use this in CSS for loading states:
 
 ## Caching
 
-Fetched resources (both records and plates) are cached for the lifetime of the `Dyn` instance. If multiple elements reference the same URL, only one network request is made — subsequent requests return the cached result.
+Fetched resources — records, plates, and external stylesheets referenced by `<link rel="stylesheet">` inside plates — are cached for the lifetime of the `Dyn` instance. If multiple elements reference the same URL, only one network request is made; subsequent requests return the cached result.
 
-Calling `dyn.destroy()` clears the cache.
+Scoped stylesheets are also cached:
+
+- A given `plate=` URL or `#selector` resolves to one **scope id**, shared across every element using that plate.
+- The rewritten stylesheet for a scope id is injected into `<head>` **exactly once**. Rendering 1,000 cards from the same plate creates one `<style>` tag, not 1,000.
+
+Calling `dyn.destroy()` clears the fetch cache, the scope registry, and removes every `<style data-dyn-scope-id="...">` tag injected during the previous scan.
 
 ---
 

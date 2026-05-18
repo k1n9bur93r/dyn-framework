@@ -27,7 +27,11 @@
     "build": "vite build && tsc -p tsconfig.build.json",
     "preview": "vite preview"
   },
+  "dependencies": {
+    "css-tree": "^3.2.1"
+  },
   "devDependencies": {
+    "@types/css-tree": "^2.3.11",
     "typescript": "^5.5.3",
     "vite": "^5.4.11"
   },
