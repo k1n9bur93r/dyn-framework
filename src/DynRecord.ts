@@ -2,7 +2,7 @@ import { DynValidator } from './DynValidator';
 import { DynAlias } from './DynAlias';
 import { DynStream } from './DynStream';
 import { DynLive } from './DynLive';
-import { DynStreamTypes, DynContext, createDynContext } from './types';
+import { DynStreamTypes, DynContext, createDynContext, ShapeFunction, FilterFunction } from './types';
 import { describeElement } from './dynUtils';
 import { DynRecordError } from './DynError';
 
@@ -16,11 +16,11 @@ export class DynRecord {
   constructor(validator: DynValidator, ctx?: DynContext) {
     this.Validator = validator;
     this.ctx = ctx ?? createDynContext();
-    this.alias = new DynAlias(this.ctx.aliases);
+    this.alias = new DynAlias(this.ctx.recordAliases, 'Record alias');
   }
 
   async ParseRecord(htmlElement: HTMLElement): Promise<void> {
-    let postLoadAction = (record: string): any[] => {
+    let postLoadAction: ShapeFunction = (record: string): any[] => {
       let parsedRecord = JSON.parse(record);
       if (!Array.isArray(parsedRecord)) {
         parsedRecord = [parsedRecord];
@@ -28,15 +28,15 @@ export class DynRecord {
       return parsedRecord;
     };
 
-    let postLoadFilter = (record: any): any => record;
+    let postLoadFilter: FilterFunction = (record: any): any => record;
     let rawRecord: any;
 
     if (this.Validator.validateFunc(htmlElement, 'shape')) {
       const shapeAttr = htmlElement.getAttribute('shape');
       if (shapeAttr) {
-        const resolved = this.Validator.resolveFunc(shapeAttr);
+        const resolved = this.Validator.resolveFunc(shapeAttr, 'shape');
         if (resolved) {
-          postLoadAction = resolved as (record: string) => any[];
+          postLoadAction = resolved;
         }
       }
     }
@@ -44,9 +44,9 @@ export class DynRecord {
     if (this.Validator.validateFunc(htmlElement, 'filter')) {
       const filterAttr = htmlElement.getAttribute('filter');
       if (filterAttr) {
-        const resolved = this.Validator.resolveFunc(filterAttr);
+        const resolved = this.Validator.resolveFunc(filterAttr, 'filter');
         if (resolved) {
-          postLoadFilter = resolved as (record: any) => any;
+          postLoadFilter = resolved;
         }
       }
     }
@@ -63,14 +63,14 @@ export class DynRecord {
     // Detect alias before FetchOrSetAliasIfApplicable mutates/resolves the value.
     const aliasName = DynAlias.HasAliasInPath(recordAttr)
       ? DynAlias.ExtractStreamAlias(recordAttr)[1]
-      : ((this.ctx.aliases.has(recordAttr) || DynLive.isLive(recordAttr)) ? recordAttr : null);
+      : ((this.ctx.recordAliases.has(recordAttr) || DynLive.isLive(recordAttr)) ? recordAttr : null);
     this.LiveAlias = aliasName && DynLive.isLive(aliasName) ? aliasName : null;
 
     // Short-circuit for in-memory live aliases: no URL to fetch, no window
     // key to look up — the shared array IS the storage. Also covers the
     // second-host case for URL-backed live (records already seeded).
     if (this.LiveAlias) {
-      const resolvedPath = this.ctx.aliases.get(this.LiveAlias);
+      const resolvedPath = this.ctx.recordAliases.get(this.LiveAlias);
       const hasUrl = resolvedPath && this.Validator.isServerPath(resolvedPath);
       if (DynLive.hasRecords(this.LiveAlias) || !hasUrl) {
         this.Record = DynLive.getRecords(this.LiveAlias);
@@ -81,7 +81,12 @@ export class DynRecord {
     let recordAttributeValue = this.alias.FetchOrSetAliasIfApplicable(recordAttr);
 
     if (this.Validator.isServerPath(recordAttributeValue)) {
-      rawRecord = await new DynStream(recordAttributeValue, DynStreamTypes.RECORD, this.ctx.streamCache).Get(postLoadAction);
+      const rawText = await new DynStream(
+        recordAttributeValue,
+        DynStreamTypes.RECORD,
+        this.ctx.streamCache,
+      ).Get();
+      rawRecord = postLoadAction(rawText);
     } else {
       rawRecord = (window as any)[recordAttributeValue];
       if (!rawRecord) {

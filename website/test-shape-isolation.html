@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dyn — shape isolation across same URL</title>
+  <style>
+    body { font-family: system-ui; padding: 2rem; max-width: 720px; margin: 0 auto; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    .case { margin: .75rem 0; padding: .5rem .75rem; background: #f5f5f5; border-radius: 4px; }
+    .label { font-size: .8rem; color: #666; font-family: monospace; }
+    .out { margin-top: .25rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <h1>Same URL, different <code>shape=</code> — Part 1 cache fix</h1>
+
+  <h2>1. No shape (default JSON parse)</h2>
+  <div id="case-default" class="case" dyn="0" record="./data/posts.json">
+    <p class="out">{{title}}</p>
+  </div>
+
+  <h2>2. Custom shape wraps each title</h2>
+  <div id="case-shaped" class="case" dyn="0" record="./data/posts.json" shape="WrapPosts">
+    <p class="out">{{title}}</p>
+  </div>
+
+  <h2>3. Default shape again — must NOT inherit shape #2</h2>
+  <div id="case-default-2" class="case" dyn="0" record="./data/posts.json">
+    <p class="out">{{title}}</p>
+  </div>
+
+  <pre id="report" style="background:#111;color:#9f9;padding:1rem;border-radius:4px;font-size:.85rem;"></pre>
+
+  <script type="module">
+    import { Dyn } from 'dyn-framework';
+
+    const dyn = new Dyn();
+    dyn.registerShape('WrapPosts', (raw) => {
+      const parsed = JSON.parse(raw);
+      return parsed.map((p) => ({ ...p, title: `[wrapped] ${p.title}` }));
+    });
+    await dyn.scan();
+
+    const read = (id) => document.querySelector(`#${id} .out`)?.textContent.trim();
+    const result = {
+      caseDefault:  read('case-default'),
+      caseShaped:   read('case-shaped'),
+      caseDefault2: read('case-default-2'),
+    };
+    const expected = {
+      caseDefault:  'Getting Started with Dyn',
+      caseShaped:   '[wrapped] Getting Started with Dyn',
+      caseDefault2: 'Getting Started with Dyn',
+    };
+    const pass = JSON.stringify(result) === JSON.stringify(expected);
+    document.getElementById('report').textContent =
+      (pass ? 'PASS\n' : 'FAIL\n') +
+      'got:\n' + JSON.stringify(result, null, 2) +
+      '\n\nexpected:\n' + JSON.stringify(expected, null, 2);
+
+    window.__dynTest = { ready: true, pass, result, expected };
+  </script>
+</body>
+</html>

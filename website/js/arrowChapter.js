@@ -112,7 +112,7 @@ export async function setupArrowChapter({ chapter, dom, renderStage, noFlip = fa
  * Chapters with a different shape (Ch3 multi-mount, Ch6 live alias) write
  * their own renderer instead.
  */
-export function createStageRenderer({ dom, register, stagger, renderCode, prepare }) {
+export function createStageRenderer({ dom, shapes, filters, stagger, renderCode, prepare }) {
   let active = null;
   let version = 0;
 
@@ -143,7 +143,9 @@ export function createStageRenderer({ dom, register, stagger, renderCode, prepar
     dynEl.style.display = 'contents';
     dom.cards.appendChild(dynEl);
 
-    const dyn = register ? new Dyn(dynEl).register(register) : new Dyn(dynEl);
+    const dyn = new Dyn(dynEl);
+    if (shapes)  dyn.registerShapes(shapes);
+    if (filters) dyn.registerFilters(filters);
     active = dyn;
     try { await dyn.scan(); } catch (err) { console.error(`[ch${dom.num}]`, err); return; }
     if (v !== version) return;

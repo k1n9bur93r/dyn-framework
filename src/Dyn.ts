@@ -1,9 +1,20 @@
 import { DynAlias } from './DynAlias';
 import { DynNode } from './DynNode';
 import { DynLive } from './DynLive';
-import { DynContext, createDynContext, DynRenderer, RenderUnit } from './types';
+import { DynContext, createDynContext, DynRenderer, RenderUnit, ShapeFunction, FilterFunction } from './types';
 import { describeElement } from './dynUtils';
 import { DynHtmlRenderer } from './DynHtmlRenderer';
+import { DynAliasError, DynRegistryError } from './DynError';
+
+const RECORD_EXTENSIONS = new Set(['json', 'txt', 'csv', 'tsv', 'xml', 'yaml', 'yml', 'md']);
+const PLATE_EXTENSIONS  = new Set(['html', 'htm']);
+
+type LinkKind = 'record' | 'plate';
+
+export interface RegisterOptions {
+  /** When true, replace an existing registration under the same name. */
+  force?: boolean;
+}
 
 /**
  * Public entry point for the Dyn templating system.
@@ -52,18 +63,37 @@ export class DynClass {
   }
 
   /**
-   * Register a named function (shape, filter, etc.) for use in dyn attributes.
-   * Accepts either a name + function, or a map of name → function pairs.
+   * Register a shape function for use in `shape=` attributes.
+   * Throws if a different function is already registered under the same
+   * name, unless `{ force: true }` is passed.
    */
-  register(name: string, fn: Function): this;
-  register(fns: Record<string, Function>): this;
-  register(nameOrFns: string | Record<string, Function>, fn?: Function): this {
-    if (typeof nameOrFns === 'string') {
-      this.ctx.registry.set(nameOrFns, fn!);
-    } else {
-      for (const [key, value] of Object.entries(nameOrFns)) {
-        this.ctx.registry.set(key, value);
-      }
+  registerShape(name: string, fn: ShapeFunction, options: RegisterOptions = {}): this {
+    setRegistryEntry(this.ctx.shapeRegistry, 'shape', name, fn, options.force ?? false);
+    return this;
+  }
+
+  /** Batch form of `registerShape`. Applies `force` to every entry. */
+  registerShapes(fns: Record<string, ShapeFunction>, options: RegisterOptions = {}): this {
+    for (const [key, value] of Object.entries(fns)) {
+      setRegistryEntry(this.ctx.shapeRegistry, 'shape', key, value, options.force ?? false);
+    }
+    return this;
+  }
+
+  /**
+   * Register a filter function for use in `filter=` attributes.
+   * Throws if a different function is already registered under the same
+   * name, unless `{ force: true }` is passed.
+   */
+  registerFilter(name: string, fn: FilterFunction, options: RegisterOptions = {}): this {
+    setRegistryEntry(this.ctx.filterRegistry, 'filter', name, fn, options.force ?? false);
+    return this;
+  }
+
+  /** Batch form of `registerFilter`. Applies `force` to every entry. */
+  registerFilters(fns: Record<string, FilterFunction>, options: RegisterOptions = {}): this {
+    for (const [key, value] of Object.entries(fns)) {
+      setRegistryEntry(this.ctx.filterRegistry, 'filter', key, value, options.force ?? false);
     }
     return this;
   }
@@ -79,17 +109,32 @@ export class DynClass {
    * and register each as an alias before any dyn processing begins.
    * Also registers aliases marked with a `live` attribute so mutations
    * to them propagate through the DynLive registry.
+   *
+   * The `type` attribute on `<link dyn>` selects record vs plate; when
+   * omitted, the file extension picks for you and a warning is logged
+   * if the extension is unfamiliar.
    */
   private collectImports(): void {
     const imports = this.root.querySelectorAll('link[dyn]');
     for (const el of imports) {
       const href = el.getAttribute('href');
-      if (href && DynAlias.HasAliasInPath(href)) {
-        const [path, alias] = DynAlias.ExtractStreamAlias(href);
-        this.ctx.aliases.set(alias, path);
-        if (el.hasAttribute('live')) {
-          DynLive.declare(alias);
-        }
+      if (!href || !DynAlias.HasAliasInPath(href)) continue;
+      const [path, alias] = DynAlias.ExtractStreamAlias(href);
+      const kind = resolveLinkKind(el as HTMLElement, path);
+      const targetMap = kind === 'plate' ? this.ctx.plateAliases : this.ctx.recordAliases;
+      const kindLabel = kind === 'plate' ? 'Plate alias' : 'Record alias';
+      const existing = targetMap.get(alias);
+      if (existing !== undefined && existing !== path) {
+        throw new DynAliasError(
+          `${kindLabel} '${alias}' is already registered to '${existing}'. ` +
+          `Refusing to overwrite with '${path}'. ` +
+          `Rename one of them (e.g. prefix with your component name: ` +
+          `'myComponent.${alias}').`
+        );
+      }
+      targetMap.set(alias, path);
+      if (el.hasAttribute('live')) {
+        DynLive.declare(alias);
       }
     }
   }
@@ -101,7 +146,8 @@ export class DynClass {
 
   /** Release all cached state (aliases, fetched streams, injected styles). */
   destroy(): void {
-    this.ctx.aliases.clear();
+    this.ctx.recordAliases.clear();
+    this.ctx.plateAliases.clear();
     this.ctx.streamCache.clear();
     this.ctx.plateScopes.clear();
     // Remove injected <style data-dyn-scope-id="..."> tags so a re-scan
@@ -119,6 +165,11 @@ export class DynClass {
 
   private async recurseForDyns(htmlNode: Node, currentNode?: DynNode): Promise<void> {
     if (htmlNode.nodeType === Node.ELEMENT_NODE && htmlNode instanceof HTMLElement) {
+      // `<link dyn>` is import-only; collectImports has already handled it.
+      // Treating it as a dyn root would always fail (no record= to inherit).
+      if (htmlNode.tagName === 'LINK' && htmlNode.hasAttribute('dyn')) {
+        return;
+      }
       if (htmlNode.hasAttribute('dyn')) {
         const state = htmlNode.getAttribute('data-dyn-state');
         if (state === 'ready' || state === 'loading') {
@@ -173,8 +224,52 @@ export class DynClass {
 }
 
 /**
+ * Decide which alias map a `<link dyn>` should populate. Explicit `type=`
+ * wins; otherwise sniff the file extension; otherwise warn and default to
+ * record (the historic, more common case).
+ */
+function resolveLinkKind(el: HTMLElement, path: string): LinkKind {
+  const explicit = (el.getAttribute('type') || '').toLowerCase().trim();
+  if (explicit === 'record' || explicit === 'plate') {
+    return explicit;
+  }
+  if (explicit) {
+    console.warn(
+      `[Dyn] <link dyn type="${explicit}"> is not recognised. ` +
+      `Expected 'record' or 'plate'. Falling back to extension sniffing.`
+    );
+  }
+  const ext = (path.split('?')[0].split('#')[0].split('.').pop() || '').toLowerCase();
+  if (PLATE_EXTENSIONS.has(ext)) return 'plate';
+  if (RECORD_EXTENSIONS.has(ext)) return 'record';
+  console.warn(
+    `[Dyn] Could not infer kind for <link dyn href="${path}">. ` +
+    `Add type="record" or type="plate" to disambiguate. Defaulting to record.`
+  );
+  return 'record';
+}
+
+function setRegistryEntry<Fn extends Function>(
+  registry: Map<string, Fn>,
+  kind: 'shape' | 'filter',
+  name: string,
+  fn: Fn,
+  force: boolean,
+): void {
+  const existing = registry.get(name);
+  if (existing && existing !== fn && !force) {
+    throw new DynRegistryError(
+      `${kind === 'shape' ? 'Shape' : 'Filter'} '${name}' is already registered. ` +
+      `Refusing to overwrite. Pass { force: true } to replace it, or rename ` +
+      `one of them (e.g. prefix with your component name: 'myComponent.${name}').`
+    );
+  }
+  registry.set(name, fn);
+}
+
+/**
  * Proxy-wrapped public export: behaves as the DynClass constructor for
- * `new Dyn(...)` and static-method calls (`Dyn.setRecord`, `Dyn.register`),
+ * `new Dyn(...)` and static-method calls (`Dyn.setRecord`, `Dyn.declareLive`),
  * and exposes live aliases as properties (`Dyn.blogs[n].field = x`).
  *
  * Accessing an undeclared alias returns undefined; attempting to assign

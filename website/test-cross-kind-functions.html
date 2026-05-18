@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dyn — cross-kind function coexistence</title>
+  <style>
+    body { font-family: system-ui; padding: 2rem; max-width: 720px; margin: 0 auto; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    .case { margin: .75rem 0; padding: .5rem .75rem; background: #f5f5f5; border-radius: 4px; }
+    .label { font-size: .8rem; color: #666; font-family: monospace; }
+    .out { margin-top: .25rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <h1>Same name as shape AND filter — Part 3 registry split</h1>
+
+  <h2>1. <code>shape="Normalize"</code> — should wrap titles via the shape</h2>
+  <div id="case-shape" class="case" dyn="0...n" record="./data/posts.json" shape="Normalize">
+    <p class="out">{{title}}</p>
+  </div>
+
+  <h2>2. <code>filter="Normalize"</code> — should drop to just the first record</h2>
+  <div id="case-filter" class="case" dyn="0...n" record="./data/posts.json" filter="Normalize">
+    <p class="out">{{title}}</p>
+  </div>
+
+  <pre id="report" style="background:#111;color:#9f9;padding:1rem;border-radius:4px;font-size:.85rem;"></pre>
+
+  <script type="module">
+    import { Dyn } from 'dyn-framework';
+
+    const dyn = new Dyn();
+    // Same name on both sides — must resolve independently per kind.
+    dyn.registerShape('Normalize', (raw) => {
+      return JSON.parse(raw).map((p) => ({ ...p, title: `shape:${p.title}` }));
+    });
+    dyn.registerFilter('Normalize', (records) => records.slice(0, 1));
+    await dyn.scan();
+
+    const readAll = (id) =>
+      Array.from(document.querySelectorAll(`#${id} .out`)).map((e) => e.textContent.trim());
+    const result = {
+      shape:  readAll('case-shape'),
+      filter: readAll('case-filter'),
+    };
+    const expected = {
+      shape:  ['shape:Getting Started with Dyn', 'shape:Working with Records', 'shape:Building Plate Templates'],
+      filter: ['Getting Started with Dyn'],
+    };
+    const pass = JSON.stringify(result) === JSON.stringify(expected);
+    document.getElementById('report').textContent =
+      (pass ? 'PASS\n' : 'FAIL\n') +
+      'got:\n' + JSON.stringify(result, null, 2) +
+      '\n\nexpected:\n' + JSON.stringify(expected, null, 2);
+
+    window.__dynTest = { ready: true, pass, result, expected };
+  </script>
+</body>
+</html>

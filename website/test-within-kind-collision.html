@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dyn — within-kind collision throws</title>
+  <style>
+    body { font-family: system-ui; padding: 2rem; max-width: 720px; margin: 0 auto; }
+    h2 { margin-top: 1.25rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    .row { margin: .5rem 0; padding: .5rem .75rem; background: #f5f5f5; border-radius: 4px; font-family: monospace; font-size: .85rem; }
+    .pass { color: #16a34a; }
+    .fail { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <h1>Within-kind collisions — Part 4 throws</h1>
+
+  <h2>Record alias double-write</h2>
+  <div id="row-record-alias" class="row">pending…</div>
+
+  <h2>Plate alias double-write</h2>
+  <div id="row-plate-alias" class="row">pending…</div>
+
+  <h2>Shape double-register</h2>
+  <div id="row-shape" class="row">pending…</div>
+
+  <h2>Filter double-register</h2>
+  <div id="row-filter" class="row">pending…</div>
+
+  <h2>Same value re-registered is a no-op</h2>
+  <div id="row-noop" class="row">pending…</div>
+
+  <h2>{ force: true } overrides</h2>
+  <div id="row-force" class="row">pending…</div>
+
+  <pre id="report" style="background:#111;color:#9f9;padding:1rem;border-radius:4px;font-size:.85rem;"></pre>
+
+  <script type="module">
+    import { Dyn, DynAliasError, DynRegistryError } from 'dyn-framework';
+
+    const results = {};
+
+    function record(id, ok, detail) {
+      results[id] = { ok, detail };
+      const el = document.getElementById(id);
+      el.textContent = (ok ? 'PASS — ' : 'FAIL — ') + detail;
+      el.classList.add(ok ? 'pass' : 'fail');
+    }
+
+    // Record alias collision — two <link dyn> entries with same name, different paths.
+    try {
+      const root = document.createElement('div');
+      root.innerHTML = `
+        <link dyn type="record" href="./data/posts.json as foo">
+        <link dyn type="record" href="./data/drafts.json as foo">
+      `;
+      await new Dyn(root).scan();
+      record('row-record-alias', false, 'expected DynAliasError, none thrown');
+    } catch (err) {
+      record('row-record-alias', err instanceof DynAliasError, `${err.name}: ${err.message.slice(0, 80)}…`);
+    }
+
+    // Plate alias collision — same pattern, plate kind.
+    try {
+      const root = document.createElement('div');
+      root.innerHTML = `
+        <link dyn type="plate" href="./templates/PostCard.html as bar">
+        <link dyn type="plate" href="./templates/AuthorFlat.html as bar">
+      `;
+      await new Dyn(root).scan();
+      record('row-plate-alias', false, 'expected DynAliasError, none thrown');
+    } catch (err) {
+      record('row-plate-alias', err instanceof DynAliasError, `${err.name}: ${err.message.slice(0, 80)}…`);
+    }
+
+    // Shape double-register with different functions.
+    try {
+      const dyn = new Dyn();
+      dyn.registerShape('MyShape', (raw) => JSON.parse(raw));
+      dyn.registerShape('MyShape', (raw) => JSON.parse(raw).reverse());
+      record('row-shape', false, 'expected DynRegistryError, none thrown');
+    } catch (err) {
+      record('row-shape', err instanceof DynRegistryError, `${err.name}: ${err.message.slice(0, 80)}…`);
+    }
+
+    // Filter double-register with different functions.
+    try {
+      const dyn = new Dyn();
+      dyn.registerFilter('MyFilter', (r) => r);
+      dyn.registerFilter('MyFilter', (r) => r.slice(0, 1));
+      record('row-filter', false, 'expected DynRegistryError, none thrown');
+    } catch (err) {
+      record('row-filter', err instanceof DynRegistryError, `${err.name}: ${err.message.slice(0, 80)}…`);
+    }
+
+    // Re-registering the exact same function reference must be a no-op (no throw).
+    try {
+      const dyn = new Dyn();
+      const fn = (raw) => JSON.parse(raw);
+      dyn.registerShape('Same', fn);
+      dyn.registerShape('Same', fn);
+      record('row-noop', true, 'no throw on identical re-registration');
+    } catch (err) {
+      record('row-noop', false, `${err.name}: ${err.message.slice(0, 80)}…`);
+    }
+
+    // { force: true } replaces silently.
+    try {
+      const dyn = new Dyn();
+      dyn.registerShape('Replaceable', (raw) => JSON.parse(raw));
+      dyn.registerShape('Replaceable', (raw) => JSON.parse(raw).reverse(), { force: true });
+      record('row-force', true, '{ force: true } replaced without throwing');
+    } catch (err) {
+      record('row-force', false, `${err.name}: ${err.message.slice(0, 80)}…`);
+    }
+
+    const allPass = Object.values(results).every((r) => r.ok);
+    document.getElementById('report').textContent =
+      (allPass ? 'PASS\n' : 'FAIL\n') + JSON.stringify(results, null, 2);
+
+    window.__dynTest = { ready: true, pass: allPass, results };
+  </script>
+</body>
+</html>

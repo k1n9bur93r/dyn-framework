@@ -1,5 +1,6 @@
 // Public API
 export { Dyn } from './Dyn';
+export type { RegisterOptions } from './Dyn';
 export { DynHtmlRenderer } from './DynHtmlRenderer';
 export { DynLive } from './DynLive';
 
@@ -27,6 +28,7 @@ export {
   DynRenderError,
   DynStreamError,
   DynAliasError,
+  DynRegistryError,
   DynNodeError,
   DynPlateError,
 } from './DynError';

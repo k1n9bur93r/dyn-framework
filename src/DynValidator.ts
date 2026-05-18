@@ -1,11 +1,14 @@
 import { DynBind } from './DynBind';
-import { DynContext, FunctionRegistry } from './types';
+import { DynContext, ShapeFunction, FilterFunction } from './types';
 import { describeElement } from './dynUtils';
 import { DynValidationError, DynPlateError } from './DynError';
 
+export type FuncKind = 'shape' | 'filter';
+
 export class DynValidator {
   private bind: DynBind = new DynBind();
-  private registry: FunctionRegistry;
+  private shapeRegistry: Map<string, ShapeFunction>;
+  private filterRegistry: Map<string, FilterFunction>;
   private serverPath: RegExp = /^(.+)\/([^\/]+)$/;
   private shuffle: RegExp = /^shuffle(?:\(.+\))?$/;
   private loop: RegExp = /^(?:\d+|n(?:-\d+)?)\.{3}(?:\d+|n(?:-\d+)?)$/;
@@ -13,7 +16,8 @@ export class DynValidator {
   private whiteSpace: RegExp = /^\s*$/;
 
   constructor(ctx?: DynContext) {
-    this.registry = ctx?.registry ?? new Map();
+    this.shapeRegistry = ctx?.shapeRegistry ?? new Map();
+    this.filterRegistry = ctx?.filterRegistry ?? new Map();
   }
 
   private isWhitespace(str: string): boolean {
@@ -48,6 +52,12 @@ export class DynValidator {
     return this.serverPath.test(recordAttributeValue);
   }
 
+  /** The attributes whose values name a registered function, paired with their kinds. */
+  private static ATTR_KINDS: Record<string, FuncKind> = {
+    shape: 'shape',
+    filter: 'filter',
+  };
+
   validateFunc(htmlElement: HTMLElement, attributeToCheck: string): boolean {
     if (!htmlElement.hasAttribute(attributeToCheck)) {
       return false;
@@ -56,30 +66,41 @@ export class DynValidator {
     if (!funcName) {
       return false;
     }
-    // Check registry first
-    if (this.registry.has(funcName)) {
+    const kind = DynValidator.ATTR_KINDS[attributeToCheck];
+    const registerHint = kind === 'shape'
+      ? `dyn.registerShape('${funcName}', fn)`
+      : `dyn.registerFilter('${funcName}', fn)`;
+    const registry: Map<string, ShapeFunction | FilterFunction> | null = kind
+      ? (kind === 'shape' ? this.shapeRegistry : this.filterRegistry)
+      : null;
+    if (registry && registry.has(funcName)) {
       return true;
     }
     // Fall back to window with deprecation warning
     if ((window as any)[funcName]) {
       console.warn(
         `[Dyn] '${funcName}' resolved from window.${funcName}. ` +
-        `This is deprecated — use dyn.register('${funcName}', fn) instead.`
+        `This is deprecated — use ${registerHint} instead.`
       );
       return true;
     }
     console.warn(
       `[Dyn] '${funcName}' referenced in ${attributeToCheck}= on ${describeElement(htmlElement)} ` +
-      `was not found in the registry or on window. The attribute will be ignored. ` +
-      `Register it with dyn.register('${funcName}', fn) or check for a typo.`
+      `was not found in the ${kind ?? 'function'} registry or on window. The attribute will be ignored. ` +
+      `Register it with ${registerHint} or check for a typo.`
     );
     return false;
   }
 
-  /** Resolve a function by name: registry first, then window fallback. */
-  resolveFunc(name: string): Function | undefined {
-    if (this.registry.has(name)) {
-      return this.registry.get(name);
+  /** Resolve a shape function by name: shape registry first, then window fallback. */
+  resolveFunc(name: string, kind: 'shape'): ShapeFunction | undefined;
+  /** Resolve a filter function by name: filter registry first, then window fallback. */
+  resolveFunc(name: string, kind: 'filter'): FilterFunction | undefined;
+  resolveFunc(name: string, kind: FuncKind): ShapeFunction | FilterFunction | undefined {
+    const registry: Map<string, ShapeFunction | FilterFunction> =
+      kind === 'shape' ? this.shapeRegistry : this.filterRegistry;
+    if (registry.has(name)) {
+      return registry.get(name);
     }
     if ((window as any)[name]) {
       return (window as any)[name];

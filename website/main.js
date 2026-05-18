@@ -18,7 +18,7 @@ Dyn.declareLive('ch2posts', [
 ]);
 
 // Shape/filter callbacks for Chapter 4.
-const ch4Functions = {
+const ch4Shapes = {
   normalize: (raw) => {
     const parsed = JSON.parse(raw);
     return parsed.data.items.map((item) => ({
@@ -31,6 +31,8 @@ const ch4Functions = {
       state:   item.state,
     }));
   },
+};
+const ch4Filters = {
   published: (items) => items.filter((i) => i.state === 'published'),
   drafts:    (items) => items.filter((i) => i.state === 'draft'),
 };
@@ -40,7 +42,7 @@ const CHAPTERS = await fetch('./data/chapters.json').then((r) => r.json());
 // Generate per-chapter <section>s from the ChapterShell plate before any
 // querySelector('.chapter-N') call below runs.
 await new Dyn(document.getElementById('chapters-root'))
-  .register({ arrowChapters: (list) => list.filter((c) => c.mode === 'arrows') })
+  .registerFilter('arrowChapters', (list) => list.filter((c) => c.mode === 'arrows'))
   .scan();
 
 // ── Chapters ──
@@ -70,7 +72,8 @@ const ch4Api = await setupArrowChapter({
   dom: ch4Dom,
   renderStage: createStageRenderer({
     dom: ch4Dom,
-    register: ch4Functions,
+    shapes: ch4Shapes,
+    filters: ch4Filters,
     stagger: { selector: '.post-card', step: 50 },
   }),
 });
