@@ -336,21 +336,10 @@ Plates support the same alias syntax as records — via imports or inline:
 
 Tokens are `{{fieldName}}` patterns inside the plate HTML. The system discovers tokens by scanning element text content.
 
-**Each element contributes at most one token** — the first `{{...}}` match found in its `textContent`. To bind multiple tokens on the same visual line, wrap each in its own element:
+Any number of tokens may appear in the same element — each `{{...}}` is registered and substituted independently:
 
 ```html
-<!-- Only "title" gets registered; "date" is missed -->
-<p>{{title}} — {{date}}</p>
-
-<!-- Both registered correctly -->
-<p><span>{{title}}</span> — <span>{{date}}</span></p>
-```
-
-Single-token elements work without wrappers:
-
-```html
-<h2>{{title}}</h2>   <!-- fine -->
-<p>{{body}}</p>       <!-- fine -->
+<p>{{title}} — {{date}} ({{label}})</p>
 ```
 
 ### Nested Object Access
@@ -365,10 +354,53 @@ Use dot notation to reach into nested objects:
 ```
 
 ```html
-<p><span>{{author.name}}</span> — <span>{{author.email}}</span></p>
+<p>{{author.name}} — {{author.email}}</p>
 ```
 
 This works to arbitrary depth: `{{deployment.cluster.node.id}}`.
+
+### Array Index Access
+
+A path segment that is a non-negative integer indexes into an array directly:
+
+```html
+<!-- record = [{ title: 'A' }, { title: 'B' }, { title: 'C' }] -->
+<p>{{0.title}}</p>   <!-- A -->
+<p>{{2.title}}</p>   <!-- C -->
+```
+
+For nested arrays:
+
+```html
+<!-- record.posts = [{ title: 'A' }, { title: 'B' }] -->
+<p>{{posts.0.title}}</p>   <!-- A -->
+```
+
+When an array is dereferenced **without** a numeric segment, Dyn falls back to the ambient loop index from the enclosing `dyn` — this is the legacy behaviour that powers paths like `{{posts.title}}` inside an iterating parent.
+
+### The `x` Variable
+
+`x` is a reserved token that always resolves to the **current loop iteration index**.
+
+```html
+<!-- Print the index alongside each record -->
+<div dyn="0...n" record="./data/posts.json">
+    <p>[{{x}}] {{title}}</p>   <!-- [0] First, [1] Second, [2] Third -->
+</div>
+```
+
+Inside a path, `x` substitutes the current index into an array dereference — useful for reaching into a parallel array without nesting another `dyn`:
+
+```html
+<!-- record[i].title and record[i].tags both come from the same record;
+     {{x.title}} is equivalent to {{title}} here, but {{tags.x}} would
+     reach into a separately-indexed array. -->
+<div dyn="0...n" record="./data/posts.json">
+    <p>{{x.title}}</p>
+</div>
+```
+
+Because `x` is reserved, a record field literally named `x` is not directly reachable in a token; rename it in your `shape=` function.
 
 ---
 
@@ -728,20 +760,9 @@ Calling `dyn.destroy()` clears the fetch cache, the scope registry, and removes 
 
 **No reactivity.** The system runs once during `scan()`. Changes after that require a page reload or manual DOM manipulation.
 
-**One token per element.** An element with multiple `{{...}}` tokens only registers the first. Wrap each in a `<span>` or similar.
-
-**No array index access in tokens.** `{{items.0.name}}` is not supported. Pre-extract values in the `shape` function:
-
-```js
-function ShapeProjects(data) {
-    return JSON.parse(data).map(r => ({
-        ...r,
-        leadContributor: r.contributors[0]?.name ?? 'N/A',
-    }));
-}
-```
-
 **Aliases share one namespace.** Record and plate aliases are stored in the same map. Don't give a plate and a record the same alias name.
+
+**`x` is reserved.** The token `x` (and any path segment `x`) always resolves to the current loop index, so a record field literally named `x` is not directly reachable — rename it in your `shape=` function.
 
 ---
 

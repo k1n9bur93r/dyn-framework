@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dyn — token tests</title>
+  <style>
+    body { font-family: system-ui; padding: 2rem; max-width: 720px; margin: 0 auto; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    .case { margin: .75rem 0; padding: .5rem .75rem; background: #f5f5f5; border-radius: 4px; }
+    .label { font-size: .8rem; color: #666; font-family: monospace; }
+    .out { margin-top: .25rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+  <h1>Token feature tests</h1>
+
+  <h2>1. Multiple tokens in one element</h2>
+  <div class="case" dyn="0" record="./data/posts.json">
+    <div class="label">Template: {{title}} &mdash; {{date}} ({{label}})</div>
+    <p class="out" id="case-1">{{title}} &mdash; {{date}} ({{label}})</p>
+  </div>
+
+  <h2>2. Explicit numeric array index</h2>
+  <div class="case" dyn="0" record="./data/posts.json">
+    <div class="label">Template: 0: {{0.title}} / 2: {{2.title}}</div>
+    <p class="out" id="case-2">0: {{0.title}} / 2: {{2.title}}</p>
+  </div>
+
+  <h2>3. <code>x</code> as the current loop index</h2>
+  <div dyn="0...n" record="./data/posts.json">
+    <div class="case">
+      <div class="label">Template: [{{x}}] {{title}}</div>
+      <p class="out case-3">[{{x}}] {{title}}</p>
+    </div>
+  </div>
+
+  <h2>4. <code>x</code> as an array-path index</h2>
+  <div dyn="0...n" record="./data/posts.json">
+    <div class="case">
+      <div class="label">Template: x={{x}} via path: {{x.title}}</div>
+      <p class="out case-4">x={{x}} via path: {{x.title}}</p>
+    </div>
+  </div>
+
+  <pre id="report" style="background:#111;color:#9f9;padding:1rem;border-radius:4px;font-size:.85rem;"></pre>
+
+  <script type="module">
+    import { Dyn } from 'dyn-framework';
+    await new Dyn().scan();
+
+    const get = (sel) => Array.from(document.querySelectorAll(sel)).map(e => e.textContent.trim());
+    const result = {
+      case1: get('#case-1')[0],
+      case2: get('#case-2')[0],
+      case3: get('.case-3'),
+      case4: get('.case-4'),
+    };
+
+    const expected = {
+      case1: 'Getting Started with Dyn — Jan 15, 2025 (Guide)',
+      case2: '0: Getting Started with Dyn / 2: Building Plate Templates',
+      case3: ['[0] Getting Started with Dyn', '[1] Working with Records', '[2] Building Plate Templates'],
+      case4: ['x=0 via path: Getting Started with Dyn', 'x=1 via path: Working with Records', 'x=2 via path: Building Plate Templates'],
+    };
+
+    const pass = JSON.stringify(result) === JSON.stringify(expected);
+    document.getElementById('report').textContent =
+      (pass ? 'PASS\n' : 'FAIL\n') +
+      'got:\n' + JSON.stringify(result, null, 2) +
+      '\n\nexpected:\n' + JSON.stringify(expected, null, 2);
+
+    window.__dynTest = { ready: true, pass, result, expected };
+  </script>
+</body>
+</html>

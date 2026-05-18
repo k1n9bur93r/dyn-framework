@@ -129,11 +129,19 @@ export class DynPlate {
             subDyns.push(childHtmlNode.cloneNode(true) as HTMLElement);
             childHtmlNode.innerHTML = '';
           } else if (!walkForProps(childHtmlNode) && childHtmlNode.textContent) {
-            const text = (childHtmlNode.textContent ?? '').match(/\{\{(.*?)\}\}/)?.[1].trim() || '';
-            const hasExistingProp = tokenMap[text] !== undefined;
-            tokenMap[text] = hasExistingProp ? tokenMap[text] : this.createPlateObjItem(text, childHtmlNode.getAttribute('recordIndex') || '');
-            if (recordDepth === undefined) {
-              recordDepth = text;
+            // Register every {{...}} token in the leaf's textContent. Multiple
+            // tokens per element are supported — the renderer will replace each
+            // occurrence in the final output string.
+            const recordIndexAttr = childHtmlNode.getAttribute('recordIndex') || '';
+            for (const match of (childHtmlNode.textContent ?? '').matchAll(/\{\{(.*?)\}\}/g)) {
+              const text = match[1].trim();
+              if (!text) continue;
+              if (tokenMap[text] === undefined) {
+                tokenMap[text] = this.createPlateObjItem(text, recordIndexAttr);
+              }
+              if (recordDepth === undefined) {
+                recordDepth = text;
+              }
             }
           }
         }
