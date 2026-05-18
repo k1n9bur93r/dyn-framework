@@ -4,13 +4,15 @@ declare global {
   }
 }
 
-/** A map of named functions registered via dyn.register(). */
-export type FunctionRegistry = Map<string, Function>;
+/** A map of named functions registered via dyn.registerShape / dyn.registerFilter. */
+export type FunctionRegistry<Fn = Function> = Map<string, Fn>;
 
 /** Instance-scoped state shared across all Dyn internals. */
 export interface DynContext {
-  registry: FunctionRegistry;
-  aliases: Map<string, string>;
+  shapeRegistry: FunctionRegistry<ShapeFunction>;
+  filterRegistry: FunctionRegistry<FilterFunction>;
+  recordAliases: Map<string, string>;
+  plateAliases: Map<string, string>;
   streamCache: Map<string, any>;
   /** Plate identifier (URL / `#selector` / inline-key) → scope id. */
   plateScopes: Map<string, string>;
@@ -18,10 +20,12 @@ export interface DynContext {
   injectedScopes: Set<string>;
 }
 
-export function createDynContext(registry?: FunctionRegistry): DynContext {
+export function createDynContext(): DynContext {
   return {
-    registry: registry ?? new Map(),
-    aliases: new Map(),
+    shapeRegistry: new Map(),
+    filterRegistry: new Map(),
+    recordAliases: new Map(),
+    plateAliases: new Map(),
     streamCache: new Map(),
     plateScopes: new Map(),
     injectedScopes: new Set(),
@@ -111,6 +115,7 @@ export {
   DynRenderError,
   DynStreamError,
   DynAliasError,
+  DynRegistryError,
   DynNodeError,
   DynPlateError,
 } from './DynError';

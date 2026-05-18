@@ -3,6 +3,6 @@ dist/
 *.tsbuildinfo
 .DS_Store
 
-# Local Claude Code state — only the shared launch config is tracked.
-.claude/*
-!.claude/launch.json
+# Local Claude Code state (launch.json, settings.local.json, etc.) is
+# personal — not part of the repo.
+.claude/

@@ -28,27 +28,26 @@ export class DynStream {
     return foundType;
   }
 
-  async Get(postFetchAction: (streamArg: string) => any = (streamArg: string) => streamArg): Promise<any> {
-    if (this.cache.has(this.Source)) {
-      return this.cache.get(this.Source);
+  async Get(): Promise<string> {
+    const key = `${this.CurrentType.Id}:${this.Source}`;
+    if (this.cache.has(key)) {
+      return this.cache.get(key);
     }
 
-    const promise = fetch(this.Source)
-      .then((response) => {
-        if (!response.ok) {
-          throw new DynStreamError(
-            `Failed to fetch ${this.CurrentType.Name} from '${this.Source}': ` +
-            `HTTP ${response.status} ${response.statusText}. ` +
-            `Check that the path is correct and the file exists.`
-          );
-        }
-        return response.text();
-      })
-      .then((stream) => postFetchAction(stream));
+    const promise = fetch(this.Source).then((response) => {
+      if (!response.ok) {
+        throw new DynStreamError(
+          `Failed to fetch ${this.CurrentType.Name} from '${this.Source}': ` +
+          `HTTP ${response.status} ${response.statusText}. ` +
+          `Check that the path is correct and the file exists.`
+        );
+      }
+      return response.text();
+    });
 
-    this.cache.set(this.Source, promise);
-    const result = await promise;
-    this.cache.set(this.Source, result);
-    return result;
+    this.cache.set(key, promise);
+    const text = await promise;
+    this.cache.set(key, text);
+    return text;
   }
 }

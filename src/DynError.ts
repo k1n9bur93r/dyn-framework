@@ -50,6 +50,13 @@ export class DynAliasError extends DynError {
   }
 }
 
+export class DynRegistryError extends DynError {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DynRegistryError';
+  }
+}
+
 export class DynNodeError extends DynError {
   constructor(message: string, element?: HTMLElement) {
     super(message, element);

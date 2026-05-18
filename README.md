@@ -146,13 +146,22 @@ Use `<link dyn>` elements to register aliases for file paths before any `dyn` el
 ### Syntax
 
 ```html
-<link dyn href="<path> as <aliasName>">
+<link dyn type="record" href="<path> as <aliasName>">
+<link dyn type="plate"  href="<path> as <aliasName>">
 ```
 
+- `type` — `"record"` or `"plate"`. If omitted, the file extension picks
+  for you (`.json`, `.txt`, `.csv`, … → record; `.html`, `.htm` → plate).
+  Unknown extensions log a warning and default to `"record"`.
 - `path` — any fetchable URL (relative or absolute).
 - `aliasName` — the name you'll use in `record=` or `plate=` attributes later.
 
-The `dyn` attribute is a boolean flag (no value needed). The `href` uses the same `" as "` syntax used in inline `record=` aliases.
+The `dyn` attribute is a boolean flag (no value needed). The `href` uses the
+same `" as "` syntax used in inline `record=` aliases.
+
+Record aliases and plate aliases live in separate namespaces, so the same
+name can be reused across kinds without collision. Re-registering the same
+alias under the same kind with a different path throws a `DynAliasError`.
 
 ### Using Imported Aliases
 
@@ -166,14 +175,16 @@ Once registered, use the alias name anywhere you'd use a path:
 
 ### Import Aliases vs. Inline Aliases
 
-Both use the same alias map. The difference is timing:
+Both write into the per-kind alias map (record or plate). The difference is
+timing:
 
 | Method | When Registered | Syntax |
 |---|---|---|
-| `<link dyn>` | Before any `dyn` element is processed | `<link dyn href="./path as name">` |
+| `<link dyn>` | Before any `dyn` element is processed | `<link dyn type="record" href="./path as name">` |
 | Inline `record=` / `plate=` | When the element is first processed | `record="./path as name"` or `plate="./path as name"` |
 
-If the same alias is defined both ways, the inline definition overwrites the import (since it runs later).
+Re-registering the same name under the same kind with a different path
+throws a `DynAliasError`. Re-registering with the exact same path is a no-op.
 
 ---
 
@@ -252,8 +263,11 @@ function ShapeArticles(data) {
 
 Shape and filter functions are resolved in this order:
 
-1. **Registry** — functions registered via `dyn.register()` (see [JavaScript API](#the-javascript-api)).
-2. **Window global** — `window[functionName]`. This works but logs a deprecation warning. Prefer `dyn.register()`.
+1. **Kind-tagged registry** — `shape=` reads from `dyn.registerShape()` only,
+   `filter=` reads from `dyn.registerFilter()` only (see
+   [JavaScript API](#the-javascript-api)).
+2. **Window global** — `window[functionName]`. This works but logs a
+   deprecation warning. Prefer `registerShape` / `registerFilter`.
 
 ---
 
@@ -504,7 +518,9 @@ Aliases map a short name to a file path. Once registered, use the name anywhere 
 <div dyn="n...0" record="posts" plate="card"></div>
 ```
 
-Records and plates share one alias namespace. Names must be unique across both.
+Record and plate aliases live in separate namespaces — `record="foo"` and
+`plate="foo"` are unrelated entries. Within a single kind, names must be
+unique (a clash throws `DynAliasError`).
 
 ---
 
@@ -648,21 +664,28 @@ const dyn = new Dyn(rootElement);
 
 - `rootElement` *(optional)* — DOM element to scope scanning. Defaults to `document.documentElement` (the entire page).
 
-### `register(name, fn)` / `register(fns)`
+### `registerShape(name, fn)` / `registerFilter(name, fn)`
 
-Register shape, filter, or any named function for use in `shape=` and `filter=` attributes.
+Register a shape (raw text → record array) or a filter (records → records) for
+use in `shape=` and `filter=` attributes. Shapes and filters live in separate
+registries — a name registered as a shape is not reachable from `filter=` and
+vice versa.
 
 ```js
-dyn.register('ParsePosts', (raw) => { /* ... */ });
-dyn.register('ActiveOnly', (records) => records.filter(r => r.active));
+dyn.registerShape('ParsePosts', (raw) => { /* ... */ });
+dyn.registerFilter('ActiveOnly', (records) => records.filter(r => r.active));
 ```
 
-Batch form:
+Batch forms:
 
 ```js
-dyn.register({
+dyn.registerShapes({
     ParsePosts: (raw) => { /* ... */ },
+    ParseMarkdown: (raw) => { /* ... */ },
+});
+dyn.registerFilters({
     ActiveOnly: (records) => records.filter(r => r.active),
+    Top5: (records) => records.slice(0, 5),
 });
 ```
 
@@ -670,12 +693,20 @@ Chainable:
 
 ```js
 const dyn = new Dyn();
-dyn.register('ShapeA', fnA)
-   .register('FilterB', fnB)
+dyn.registerShape('ShapeA', fnA)
+   .registerFilter('FilterB', fnB)
    .scan();
 ```
 
-Functions registered this way take priority over `window` globals of the same name.
+Re-registering the same name with a different function throws a
+`DynRegistryError`. Pass `{ force: true }` to replace an existing registration:
+
+```js
+dyn.registerShape('Normalize', newFn, { force: true });
+```
+
+Functions registered this way take priority over `window` globals of the same
+name.
 
 ### `scan()`
 
@@ -760,7 +791,9 @@ Calling `dyn.destroy()` clears the fetch cache, the scope registry, and removes 
 
 **No reactivity.** The system runs once during `scan()`. Changes after that require a page reload or manual DOM manipulation.
 
-**Aliases share one namespace.** Record and plate aliases are stored in the same map. Don't give a plate and a record the same alias name.
+**Aliases use per-kind namespaces.** Record aliases and plate aliases are
+stored in separate maps, so the same name can mean different things across
+kinds. A within-kind collision throws — pick distinct names per kind.
 
 **`x` is reserved.** The token `x` (and any path segment `x`) always resolves to the current loop index, so a record field literally named `x` is not directly reachable — rename it in your `shape=` function.
 

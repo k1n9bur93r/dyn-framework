@@ -11,7 +11,7 @@ export class DynPlate {
 
   constructor(ctx?: DynContext) {
     this.ctx = ctx ?? createDynContext();
-    this.alias = new DynAlias(this.ctx.aliases);
+    this.alias = new DynAlias(this.ctx.plateAliases, 'Plate alias');
     this.style = new DynStyle(this.ctx);
   }
 

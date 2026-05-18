@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Dyn — cross-kind alias coexistence</title>
+  <link dyn type="record" href="./data/posts.json as shared">
+  <link dyn type="plate"  href="./templates/PostCard.html as shared">
+  <style>
+    body { font-family: system-ui; padding: 2rem; max-width: 720px; margin: 0 auto; }
+    h2 { margin-top: 2rem; border-bottom: 1px solid #ccc; padding-bottom: .25rem; }
+    .case { margin: .75rem 0; padding: .5rem .75rem; background: #f5f5f5; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>Same name, different kinds — Part 2 alias split</h1>
+
+  <h2>Record + plate both aliased as "shared"</h2>
+  <div class="case" id="case-shared" dyn="0" record="shared" plate="shared"></div>
+
+  <pre id="report" style="background:#111;color:#9f9;padding:1rem;border-radius:4px;font-size:.85rem;"></pre>
+
+  <script type="module">
+    import { Dyn } from 'dyn-framework';
+    await new Dyn().scan();
+
+    const rendered = document.querySelector('#case-shared .post-card-title')?.textContent.trim();
+    const expected = 'Getting Started with Dyn';
+    const pass = rendered === expected;
+    document.getElementById('report').textContent =
+      (pass ? 'PASS\n' : 'FAIL\n') +
+      'got:      ' + JSON.stringify(rendered) +
+      '\nexpected: ' + JSON.stringify(expected);
+
+    window.__dynTest = { ready: true, pass, rendered, expected };
+  </script>
+</body>
+</html>
