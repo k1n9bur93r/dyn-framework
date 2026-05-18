@@ -4,6 +4,10 @@ import { generateGUID } from './dynUtils';
 export class DynHtmlRenderer implements DynRenderer<RenderUnit, HTMLElement> {
 
   render(parsed: ParsedPlate, record: any, recordIndices: number[], index: number): RenderUnit {
+    // `x` in a token path resolves to the current loop iteration index — the
+    // same value that just got pushed onto recordIndices in RenderPair.
+    const currentIndex = index;
+
     // 1. Bind record to props (fresh copy per call)
     const props: Record<string, PlateObjItem> = {};
     for (const propertyString in parsed.tokenMap) {
@@ -15,20 +19,38 @@ export class DynHtmlRenderer implements DynRenderer<RenderUnit, HTMLElement> {
         recordIndexPath: source.recordIndexPath,
       };
 
-      const properties = propertyString.split('.');
-      let y = 0;
-      let result: any = record;
-      for (let i = 0; i < properties.length;) {
-        const property = properties[i];
-        if (Array.isArray(result)) {
-          result = result[recordIndices[y]];
-          y++;
-        } else {
-          result = result[property];
-          i++;
-        }
-        if (result === undefined || result === null) {
-          break;
+      let result: any;
+      if (propertyString === 'x') {
+        // Bare {{x}} — print the current loop index as a number.
+        result = currentIndex;
+      } else {
+        const properties = propertyString.split('.');
+        let y = 0;
+        result = record;
+        for (let i = 0; i < properties.length;) {
+          const property = properties[i];
+          if (Array.isArray(result)) {
+            if (property === 'x') {
+              // {{items.x.id}} — pin to the current loop index.
+              result = result[currentIndex];
+              i++;
+            } else if (/^\d+$/.test(property)) {
+              // {{items.5.id}} — explicit numeric index.
+              result = result[Number(property)];
+              i++;
+            } else {
+              // {{items.id}} — implicit dereference using the ambient index
+              // stack from enclosing dyn loops (legacy behaviour).
+              result = result[recordIndices[y]];
+              y++;
+            }
+          } else {
+            result = result[property];
+            i++;
+          }
+          if (result === undefined || result === null) {
+            break;
+          }
         }
       }
       if (Array.isArray(result)) {
@@ -73,7 +95,9 @@ export class DynHtmlRenderer implements DynRenderer<RenderUnit, HTMLElement> {
       console.warn(
         `[Dyn] ${remainingTokens.length} token(s) were never registered and will appear verbatim: ` +
         `${remainingTokens.map((t) => `{{${t}}}`).join(', ')}. ` +
-        `Wrap each token in its own element (e.g. <span>{{field}}</span>) so it is picked up during plate parsing.`
+        `Check that each field name matches a record property (or one produced by the shape= function), ` +
+        `and that each token appears inside an element's text — tokens that only appear in attributes ` +
+        `are filled in but must still be declared somewhere in element text.`
       );
     }
 
