@@ -9,9 +9,11 @@ import { DynRenderError } from './DynError';
 export class DynOrchestrator {
   private Validator: DynValidator;
   private Plate: DynPlate;
-  private Record: DynRecord;
+  Record: DynRecord;
   private renderer: DynRenderer<RenderUnit, HTMLElement>;
   private scriptRunner: DynScriptRunner;
+  private lastParsed: ParsedPlate | null = null;
+  private lastHost: HTMLElement | null = null;
 
   constructor(ctx?: DynContext, renderer?: DynRenderer<RenderUnit, HTMLElement>) {
     const c = ctx ?? createDynContext();
@@ -23,15 +25,90 @@ export class DynOrchestrator {
   }
 
   async CreatePair(htmlNode: HTMLElement): Promise<void> {
+    this.lastHost = htmlNode;
     htmlNode.setAttribute('data-dyn-state', 'loading');
     try {
+      const hasRecord     = !!htmlNode.getAttribute('record');
+      const hasPlate      = !!htmlNode.getAttribute('plate');
+      const hasInlineHtml = htmlNode.innerHTML.trim() !== '';
+
+      if (!hasRecord && hasPlate) {
+        // Static plate include: render the plate once with no data bound.
+        await this.Plate.loadOnly(htmlNode);
+        htmlNode.setAttribute('data-dyn-state', 'ready');
+        return;
+      }
+
       await this.Record.ParseRecord(htmlNode);
+
+      if (hasRecord && !hasPlate && !hasInlineHtml) {
+        // Default render: no plate and no inline markup — pretty-print the
+        // selected records as JSON so the user sees their data immediately.
+        this.RenderDefaultJson(htmlNode);
+        htmlNode.setAttribute('data-dyn-state', 'ready');
+        return;
+      }
+
+      // Normal path: either plate= is set, or inline HTML with {{tokens}} is provided.
+      // Catch the conflict (both) or empty (neither) shapes with a clear error.
+      this.Validator.validatePlateBinding(htmlNode, htmlNode.innerHTML);
       const parsed = await this.Plate.parse(htmlNode);
+      this.lastParsed = parsed;
       await this.RenderPair(htmlNode, parsed);
       htmlNode.setAttribute('data-dyn-state', 'ready');
     } catch (err) {
       htmlNode.setAttribute('data-dyn-state', 'error');
       throw err;
+    }
+  }
+
+  /**
+   * Re-run the render pipeline against the cached parsed plate. Clears the
+   * host's children first so the new render replaces them in place. The
+   * caller is responsible for re-walking sub-dyns if the plate contained any.
+   */
+  async Rerender(): Promise<void> {
+    if (!this.lastParsed || !this.lastHost) {
+      throw new DynRenderError(
+        'Rerender called before CreatePair completed a plate render.',
+        this.lastHost || document.documentElement,
+      );
+    }
+    const host = this.lastHost;
+    host.setAttribute('data-dyn-state', 'loading');
+    try {
+      // Re-render from a clean slate. The record attribute still points at the
+      // same alias, so DynRecord.Record — which was already swapped to the
+      // shared live array — carries the latest mutations.
+      host.innerHTML = '';
+      await this.RenderPair(host, this.lastParsed);
+      host.setAttribute('data-dyn-state', 'ready');
+    } catch (err) {
+      host.setAttribute('data-dyn-state', 'error');
+      throw err;
+    }
+  }
+
+  private RenderDefaultJson(htmlElement: HTMLElement): void {
+    const dynAttr = htmlElement.getAttribute('dyn') || '0';
+    const getIndex = this.Validator.resolveIndexStrategy(dynAttr, htmlElement);
+    if (!getIndex) {
+      throw new DynRenderError(
+        `dyn="${dynAttr}" on ${describeElement(htmlElement)} matched a server-path pattern, ` +
+        `which is not yet supported. Use a relative URL in the record= attribute instead.`,
+        htmlElement
+      );
+    }
+
+    const records = this.Record.Record as any[];
+    const indices = getIndex(dynAttr, records);
+
+    htmlElement.innerHTML = '';
+    for (const i of indices) {
+      const pre = document.createElement('pre');
+      pre.className = 'dyn-default';
+      pre.textContent = JSON.stringify(records[i], null, 2);
+      htmlElement.appendChild(pre);
     }
   }
 
@@ -57,7 +134,7 @@ export class DynOrchestrator {
 
     const recordIndexAttr = htmlElement.getAttribute('recordIndex');
     const baseIndices = recordIndexAttr ? recordIndexAttr.split(',').map(Number) : [];
-    const recordLevel = this.Record.GetRecordLoopingLength(parsed.recordDepth || '', baseIndices);
+    const recordLevel = this.Record.resolveRecordAtPath(parsed.recordDepth || '', baseIndices);
     const indices = getIndex(dynAttr, recordLevel);
 
     // Build render units

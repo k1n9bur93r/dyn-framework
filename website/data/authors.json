@@ -1,0 +1,40 @@
+[
+  {
+    "name": "Ada Okafor",
+    "bio": "Writes about browsers and the weird corners of CSS.",
+    "posts": [
+      {
+        "title": "On layout invalidation",
+        "tags": [{ "name": "css" }, { "name": "perf" }, { "name": "rendering" }]
+      },
+      {
+        "title": "Selectors you should know",
+        "tags": [{ "name": "css" }, { "name": "dom" }]
+      }
+    ]
+  },
+  {
+    "name": "Miko Tanaka",
+    "bio": "HTML is a programming environment and you can't stop me.",
+    "posts": [
+      {
+        "title": "Why there is no virtual DOM",
+        "tags": [{ "name": "dyn" }, { "name": "architecture" }]
+      },
+      {
+        "title": "Aliases are imports",
+        "tags": [{ "name": "dyn" }, { "name": "ergonomics" }]
+      }
+    ]
+  },
+  {
+    "name": "Priya Nair",
+    "bio": "Reluctant fan of the details element.",
+    "posts": [
+      {
+        "title": "Forms that don't hate you",
+        "tags": [{ "name": "html" }, { "name": "ux" }]
+      }
+    ]
+  }
+]

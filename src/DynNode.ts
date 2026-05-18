@@ -16,13 +16,21 @@ export class DynNode {
     }
     this.HtmlNode = htmlNode;
     if (!this.HtmlNode.getAttribute('record')) {
-      const parentScopedRecord = this.SearchUpForNearestRecord();
-      this.HtmlNode.setAttribute('record', parentScopedRecord[0]);
-      if (parentScopedRecord[1]) {
-        this.HtmlNode.setAttribute('shape', parentScopedRecord[1]);
-      }
-      if (parentScopedRecord[2]) {
-        this.HtmlNode.setAttribute('filter', parentScopedRecord[2]);
+      try {
+        const parentScopedRecord = this.SearchUpForNearestRecord();
+        this.HtmlNode.setAttribute('record', parentScopedRecord[0]);
+        if (parentScopedRecord[1]) {
+          this.HtmlNode.setAttribute('shape', parentScopedRecord[1]);
+        }
+        if (parentScopedRecord[2]) {
+          this.HtmlNode.setAttribute('filter', parentScopedRecord[2]);
+        }
+      } catch (err) {
+        // A plate= with no record renders the plate once with no data bound.
+        // Only bubble up the "no record found" error when there is no plate either.
+        if (!this.HtmlNode.getAttribute('plate')) {
+          throw err;
+        }
       }
     }
   }
@@ -31,6 +39,30 @@ export class DynNode {
     if (this.HtmlNode.getAttribute('dyn') !== null) {
       await this.Pair.CreatePair(this.HtmlNode);
     }
+  }
+
+  async Rerender(): Promise<void> {
+    await this.Pair.Rerender();
+  }
+
+  GetLiveAlias(): string | null {
+    return this.Pair.Record.LiveAlias;
+  }
+
+  GetHtmlNode(): HTMLElement {
+    return this.HtmlNode;
+  }
+
+  async Rerender(): Promise<void> {
+    await this.Pair.Rerender();
+  }
+
+  GetLiveAlias(): string | null {
+    return this.Pair.Record.LiveAlias;
+  }
+
+  GetHtmlNode(): HTMLElement {
+    return this.HtmlNode;
   }
 
   private addParent(parentDyn: DynNode): void {

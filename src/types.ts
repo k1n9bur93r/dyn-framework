@@ -12,6 +12,10 @@ export interface DynContext {
   registry: FunctionRegistry;
   aliases: Map<string, string>;
   streamCache: Map<string, any>;
+  /** Plate identifier (URL / `#selector` / inline-key) → scope id. */
+  plateScopes: Map<string, string>;
+  /** Scope ids whose scoped <style> has already been injected into <head>. */
+  injectedScopes: Set<string>;
 }
 
 export function createDynContext(registry?: FunctionRegistry): DynContext {
@@ -19,6 +23,8 @@ export function createDynContext(registry?: FunctionRegistry): DynContext {
     registry: registry ?? new Map(),
     aliases: new Map(),
     streamCache: new Map(),
+    plateScopes: new Map(),
+    injectedScopes: new Set(),
   };
 }
 
@@ -60,6 +66,8 @@ export interface ParsedPlate {
   recordDepth: string | undefined;
   subDyns: HTMLElement[];
   plateKey: string;
+  /** Plate-level CSS scope id (used by data-dyn-scope attribute selectors). */
+  scopeId: string;
 }
 
 /** Result of binding a record to a parsed template */

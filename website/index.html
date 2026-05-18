@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dyn</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body { background: #fff; color: #111; }
+
+    /* ── Layout ── */
+
+    .layout {
+      display: flex;
+      align-items: flex-start;
+    }
+
+    .col-code {
+      width: 50%;
+    }
+
+    .col-preview {
+      width: 50%;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 3.5rem 3rem;
+      border-left: 1px solid #f0f0f0;
+    }
+
+    @media (max-width: 768px) {
+      .layout { flex-direction: column; }
+      .col-code, .col-preview { width: 100%; }
+      .col-preview {
+        position: relative;
+        height: auto;
+        min-height: 70vw;
+        border-left: none;
+        border-top: 1px solid #f0f0f0;
+      }
+    }
+
+    /* ── Title card ── */
+
+    .title-card {
+      min-height: 100vh;
+      position: relative;
+      display: flex;
+      align-items: center;
+      padding: 4rem 8vw;
+    }
+
+    .title-card-inner { max-width: 820px; }
+
+    .title-card h1 {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: clamp(3rem, 9vw, 7.5rem);
+      font-weight: 700;
+      letter-spacing: -0.045em;
+      line-height: 1;
+      color: #111;
+      margin-bottom: 2.5rem;
+    }
+
+    .title-card h1 em {
+      font-style: normal;
+      color: #2563eb;
+    }
+
+    .title-card p {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: clamp(1.1rem, 1.6vw, 1.45rem);
+      font-weight: 500;
+      line-height: 1.5;
+      color: #374151;
+      margin-bottom: 1rem;
+      max-width: 640px;
+    }
+
+    .title-card-footnote {
+      font-size: 13px !important;
+      color: #9ca3af !important;
+      margin-top: 2.5rem !important;
+      letter-spacing: 0.01em;
+    }
+
+    .scroll-hint {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 8vw;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      animation: hint-pulse 2.4s ease-in-out infinite;
+    }
+
+    @keyframes hint-pulse {
+      0%, 100% { opacity: 0.5; transform: translateY(0); }
+      50%      { opacity: 1;   transform: translateY(4px); }
+    }
+
+    /* ── Dial-snap scrolling ──
+       Each stage gets a 100vh anchor; mandatory snap makes the page feel
+       like turning a dial — a few soft indents, then the browser swings
+       to the nearest detent with its native inertia. */
+    html {
+      scroll-snap-type: y mandatory;
+    }
+    .title-card     { scroll-snap-align: start; }
+    .chapter-2      { scroll-snap-align: start; }
+    .chapter-3      { scroll-snap-align: start; }
+    .chapter-4      { scroll-snap-align: start; }
+    .chapter-5      { scroll-snap-align: start; }
+    .chapter-6      { scroll-snap-align: start; }
+    .chapter-7      { scroll-snap-align: start; }
+    .stage-anchor {
+      height: 100vh;
+      scroll-snap-align: start;
+      scroll-snap-stop: normal;
+      pointer-events: none;
+    }
+
+    /* ── Code panel ── */
+
+    .scroll-track {
+      position: relative;
+    }
+
+    .sticky-code {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 0 6vw 0 8vw;
+      overflow: hidden;
+    }
+
+    .left-view {
+      position: absolute;
+      inset: 0;
+      padding: 0 6vw 0 8vw;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .left-view.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #tag {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: clamp(1.5rem, 3.5vw, 4.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.25;
+    }
+
+    /* narration (ingredient stages) */
+    .narration {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.05;
+    }
+
+    .narration-title {
+      font-size: clamp(2.25rem, 6vw, 5.5rem);
+      color: #111;
+      transition: opacity 0.2s ease;
+    }
+
+    .narration-title.fading { opacity: 0; }
+
+    .narration-sub {
+      margin-top: 1.2em;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: clamp(11px, 1.1vw, 13px);
+      font-weight: 400;
+      letter-spacing: 0;
+      color: #9ca3af;
+      transition: opacity 0.2s ease;
+    }
+
+    .narration-sub.fading { opacity: 0; }
+
+    .line { display: block; }
+
+    .attr-line {
+      padding-left: 2ch;
+      font-size: 0.65em;
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition:
+        max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 0.3s ease;
+    }
+
+    .attr-line.visible { max-height: 8rem; opacity: 1; }
+
+    #close-inline { transition: opacity 0.2s ease; }
+    #close-inline.hidden { opacity: 0; }
+
+    #dyn-assign { transition: opacity 0.2s ease; }
+    #dyn-assign.hidden { opacity: 0; }
+
+    #line-close {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition:
+        max-height 0.45s cubic-bezier(0.4, 0, 0.2, 1),
+        opacity 0.3s ease;
+    }
+    #line-close.visible { max-height: 8rem; opacity: 1; }
+
+    #dyn-val { transition: opacity 0.15s ease; }
+    #dyn-val.fading { opacity: 0; }
+
+    .c-p { color: #9ca3af; }
+    .c-t { color: #111827; }
+    .c-a { color: #2563eb; }
+    .c-v { color: #d97706; }
+    .c-x { color: #374151; }
+
+    /* ── Preview panel ── */
+
+    .preview-panel {
+      flex: 1;
+      position: relative;
+      min-height: 0;
+      /* cursor set by JS when interactive */
+    }
+
+    .source-layer,
+    .cards-layer {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+    }
+
+    /* shared layout for both layers */
+    .source-layer,
+    .cards-layer {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* source sits behind, no interaction by default */
+    .source-layer {
+      pointer-events: none;
+    }
+
+    .source-pre {
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+      font-size: clamp(10px, 0.9vw, 12px);
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* Let Shiki's inner <pre> inherit the wrap rules */
+    .shiki, .shiki code {
+      white-space: pre-wrap !important;
+      word-break: break-word;
+    }
+
+    /* Default JSON render produced by Dyn when a dyn has a record but no plate */
+    .dyn-default {
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+      font-size: clamp(10px, 0.9vw, 12px);
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+      color: #6b7280;
+    }
+    body.dark .dyn-default { color: #9ca3af; }
+
+    /* Shiki injects a <pre class="shiki"> — strip its default chrome */
+    .shiki,
+    .shiki code {
+      background: transparent !important;
+      font: inherit;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* Source layer needs the same monospace sizing as the ingredient previews */
+    .source-layer {
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+      font-size: clamp(11px, 1.1vw, 13px);
+      line-height: 1.45;
+    }
+
+    /* Dual-theme switch: default to light tokens, flip to dark under body.dark */
+    .shiki,
+    .shiki span {
+      color: var(--shiki-light);
+    }
+    body.dark .shiki,
+    body.dark .shiki span {
+      color: var(--shiki-dark);
+    }
+
+    /* cards sit on top, white bg is what the mask cuts through */
+    .cards-layer {
+      background: #fff;
+      transition: opacity 0.4s ease;
+    }
+
+    /* flipped: cards hidden, source fully interactive */
+    .preview-panel.flipped .cards-layer {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .preview-panel.flipped .source-layer {
+      pointer-events: auto;
+    }
+
+    .preview-empty {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      color: #d1d5db;
+      text-align: center;
+    }
+
+    .post-card {
+      border: 1px solid #e9ecef;
+      border-radius: 8px;
+      padding: 14px 18px;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .post-card.visible {
+      opacity: 1;
+      transform: none;
+    }
+
+    .post-card-label {
+      display: inline-block;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #2563eb;
+      background: #eff6ff;
+      padding: 2px 8px;
+      border-radius: 99px;
+      margin-bottom: 9px;
+    }
+
+    .post-card-title {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      color: #111;
+      line-height: 1.3;
+      margin-bottom: 4px;
+    }
+
+    .post-card-date {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      color: #adb5bd;
+    }
+
+    .post-card-excerpt {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 12.5px;
+      color: #6b7280;
+      line-height: 1.55;
+      margin-top: 9px;
+      padding-top: 9px;
+      border-top: 1px solid #f3f4f6;
+      display: none;
+    }
+
+    .post-card.with-plate { padding: 18px 20px; }
+    .post-card.with-plate .post-card-excerpt { display: block; }
+
+    /* ── Dark mode ── */
+    body.dark { background: #0b0d10; color: #e5e7eb; }
+
+    body.dark .title-card h1        { color: #f3f4f6; }
+    body.dark .title-card h1 em     { color: var(--accent, #60a5fa); }
+    body.dark .title-card p         { color: #9ca3af; }
+    body.dark .title-card-footnote  { color: #6b7280 !important; }
+    body.dark .scroll-hint          { color: #4b5563; }
+
+    body.dark .col-preview          { border-left-color: #1f2937; }
+    body.dark .cards-layer          { background: #0b0d10; }
+    body.dark .preview-empty        { color: #374151; }
+
+    body.dark .c-p { color: #6b7280; }
+    body.dark .c-t { color: #e5e7eb; }
+    body.dark .c-a { color: var(--accent, #60a5fa); }
+    body.dark .c-v { color: #fbbf24; }
+    body.dark .c-x { color: #9ca3af; }
+
+    body.dark .narration-title { color: #f3f4f6; }
+    body.dark .narration-sub   { color: #6b7280; }
+
+    body.dark .post-card {
+      border-color: #1f2937;
+      background: #111418;
+    }
+    body.dark .post-card-label {
+      color: var(--accent, #60a5fa);
+      background: color-mix(in srgb, var(--accent, #60a5fa) 12%, transparent);
+    }
+    body.dark .post-card-title   { color: #f3f4f6; }
+    body.dark .post-card-date    { color: #6b7280; }
+    body.dark .post-card-excerpt {
+      color: #9ca3af;
+      border-top-color: #1f2937;
+    }
+
+    @media (max-width: 768px) {
+      body.dark .col-preview { border-top-color: #1f2937; border-left: none; }
+    }
+
+    /* ── Per-chapter themable surface ── */
+    body {
+      transition: background 0.6s ease, color 0.6s ease;
+    }
+
+    /* ── Chapter 2: selectors playground ── */
+    /* Reuses .layout / .col-code / .col-preview / .narration from Ch1.
+       Only the sticky wrapper and chip row are new. */
+
+    .chapter-2 {
+      position: relative;
+      min-height: 100vh;
+      border-top: 1px solid #1f2937;
+    }
+
+    /* Analogous to .sticky-code but without the 800vh scroll track */
+    .chapter-sticky {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 0 6vw 0 8vw;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .narration-kicker {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 11px;
+      font-weight: 400;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent, #60a5fa);
+      margin-bottom: 1.25rem;
+    }
+
+    /* Narration mount (arrow chapters): holds the Narration plate. Hides its own
+       unused slots via :empty so chapters that only populate some tokens don't
+       leave empty boxes taking space. One .fading class on the whole body fades
+       every populated slot in unison. */
+    .narration-mount .narration-title:empty,
+    .narration-mount .narration-code:empty,
+    .narration-mount .narration-sub:empty  { display: none; }
+
+    .narration-mount .narration-title,
+    .narration-mount .narration-code,
+    .narration-mount .narration-js,
+    .narration-mount .narration-sub {
+      transition: opacity 0.2s ease;
+    }
+    .narration-mount.fading .narration-title,
+    .narration-mount.fading .narration-code,
+    .narration-mount.fading .narration-js,
+    .narration-mount.fading .narration-sub { opacity: 0; }
+
+    /* Base monospace styling shared by every arrow chapter's code/js slot. */
+    .narration-code,
+    .narration-js {
+      font-family: 'SF Mono', 'Fira Code', 'Fira Mono', 'Roboto Mono', monospace;
+      font-size: clamp(12px, 1.15vw, 15px);
+      line-height: 1.55;
+      letter-spacing: -0.005em;
+    }
+    .narration-code .shiki,
+    .narration-code .shiki code,
+    .narration-js .shiki,
+    .narration-js .shiki code { white-space: pre !important; }
+
+    /* Chapter 2: full-tag snippet with the dyn expression as the swap point. */
+    .chapter-2 .narration-code {
+      font-size: clamp(13px, 1.25vw, 17px);
+      max-width: 46ch;
+    }
+
+    .chapter-chips {
+      margin-top: 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .chapter-chip {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 12px;
+      padding: 5px 11px;
+      border: 1px solid #1f2937;
+      border-radius: 99px;
+      background: transparent;
+      color: #9ca3af;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .chapter-chip:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .chapter-chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b0d10;
+    }
+
+    /* Arrow buttons — fade in only when the chapter is in view */
+    .chapter-arrow {
+      position: fixed;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 1px solid #1f2937;
+      background: #0b0d10;
+      color: #e5e7eb;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease, background 0.2s ease, border-color 0.2s ease;
+    }
+    .chapter.in-view .chapter-arrow {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .chapter-arrow:hover {
+      background: var(--accent);
+      color: #0b0d10;
+      border-color: var(--accent);
+    }
+    .chapter-arrow.disabled {
+      opacity: 0.2 !important;
+      pointer-events: none;
+    }
+    .chapter-arrow-prev { left: 1.5rem; }
+    .chapter-arrow-next { right: 1.5rem; }
+
+    /* ── Chapter 3: reuse playground ── */
+    .chapter-3 {
+      position: relative;
+      min-height: 100vh;
+      border-top: 1px solid #1f2937;
+    }
+
+    /* Left-panel "morphing source file" — shrinks/grows between stages.
+       Slightly larger type than the shared base; keeps the bold-n-brash feel. */
+    .chapter-3 .narration-code {
+      font-size: clamp(13px, 1.25vw, 17px);
+      max-width: 46ch;
+    }
+
+    /* Right-panel grid — one column per mount. */
+    .ch3-grid {
+      display: grid;
+      gap: 1rem;
+      width: 100%;
+      height: 100%;
+      align-content: center;
+    }
+    .ch3-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .ch3-col .post-card {
+      padding: 10px 12px;
+    }
+    .ch3-col .post-card-title  { font-size: 12.5px; }
+    .ch3-col .post-card-date   { font-size: 11px; }
+    .ch3-col .post-card-excerpt { font-size: 11.5px; display: none; }
+    .ch3-col .post-card-label  { font-size: 9px; }
+
+    /* Cards layer needs to scroll vertically per-column if content overflows. */
+    #ch3-cards {
+      padding: 2rem;
+      align-items: stretch;
+      justify-content: center;
+    }
+
+    /* ── Chapter 4: shape & filter escape hatches ── */
+    .chapter-4 {
+      position: relative;
+      min-height: 100vh;
+      border-top: 1px solid #1f2937;
+    }
+
+    /* Stacked HTML + JS code blocks on the left. */
+    .chapter-4 .narration-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      max-width: 52ch;
+    }
+
+    .chapter-4 .narration-code,
+    .chapter-4 .narration-js {
+      transition: opacity 0.2s ease, max-height 0.4s ease;
+    }
+
+    /* Small JS panel with an accented left rule — visually secondary to HTML.
+       Empty state (no js token) collapses via :empty: no padding, no border,
+       no max-height, so the HTML block visually owns the stack. */
+    .chapter-4 .narration-js {
+      font-size: clamp(10.5px, 1vw, 13px);
+      padding: 0.9rem 1rem;
+      border-left: 2px solid var(--accent, #a855f7);
+      background: color-mix(in srgb, var(--accent, #a855f7) 6%, transparent);
+      border-radius: 0 6px 6px 0;
+      opacity: 1;
+      max-height: 1000px;
+      overflow: hidden;
+    }
+    .chapter-4 .narration-js:empty {
+      padding: 0;
+      border-left: none;
+      background: transparent;
+      max-height: 0;
+    }
+    .chapter-4 .narration-js::before {
+      content: '// registered on the Dyn instance';
+      display: block;
+      font-size: 10px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent, #a855f7);
+      opacity: 0.75;
+      margin-bottom: 0.55rem;
+    }
+    .chapter-4 .narration-js:empty::before { display: none; }
+
+    /* Right-panel cards layer mirrors Ch3 for consistency. */
+    #ch4-cards {
+      padding: 2rem;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+    }
+    #ch4-cards .post-card { padding: 10px 12px; }
+    #ch4-cards .post-card-title  { font-size: 12.5px; }
+    #ch4-cards .post-card-date   { font-size: 11px; }
+    #ch4-cards .post-card-label  { font-size: 9px; }
+
+    /* ── Chapter 5: nested scope (author → posts → tags) ── */
+    .chapter-5 {
+      position: relative;
+      min-height: 100vh;
+      border-top: 1px solid #1f2937;
+    }
+
+    .chapter-5 .narration-code { max-width: 52ch; }
+
+    #ch5-cards {
+      padding: 2rem;
+      align-items: stretch;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    /* Author card — outermost scope. Accented top rail. */
+    .author-card {
+      border: 1px solid #1f2937;
+      border-radius: 10px;
+      padding: 14px 16px;
+      background: color-mix(in srgb, var(--accent, #f43f5e) 5%, transparent);
+      border-left: 3px solid var(--accent, #f43f5e);
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    .author-card.visible { opacity: 1; transform: none; }
+
+    .author-name {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      color: #f3f4f6;
+      margin-top: 4px;
+    }
+    .author-bio {
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 12px;
+      color: #9ca3af;
+      margin-top: 3px;
+      margin-bottom: 8px;
+    }
+
+    /* Inner list of posts — nested one level. */
+    .author-card .post-list {
+      margin-top: 10px;
+      margin-left: 12px;
+      padding-left: 12px;
+      border-left: 1px dashed color-mix(in srgb, var(--accent, #f43f5e) 50%, #1f2937);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .post-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 10px;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+    }
+    .post-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+
+    /* Innermost — tag chips. */
+    .tag-list {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-left: 4px;
+    }
+    .tag-chip {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 10.5px;
+      color: var(--accent, #f43f5e);
+      background: color-mix(in srgb, var(--accent, #f43f5e) 14%, transparent);
+      padding: 1px 7px;
+      border-radius: 99px;
+    }
+    .tag-chip::before { content: '#'; opacity: 0.6; }
+
+    /* Scope-level kickers rendered via CSS (not in plate text, to keep
+       the plate parser's token extraction clean). */
+    .author-card::before {
+      content: 'AUTHOR';
+      display: inline-block;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 9px;
+      letter-spacing: 0.18em;
+      color: var(--accent, #f43f5e);
+      background: color-mix(in srgb, var(--accent, #f43f5e) 15%, transparent);
+      border: 1px solid color-mix(in srgb, var(--accent, #f43f5e) 40%, transparent);
+      padding: 1px 6px;
+      border-radius: 3px;
+      margin-bottom: 6px;
+    }
+    .post-row::before {
+      content: 'POST';
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 8.5px;
+      letter-spacing: 0.18em;
+      color: var(--accent, #f43f5e);
+      opacity: 0.6;
+      margin-right: 4px;
+    }
+
+    /* Chapter 6 — live (reactive record mutation) */
+    .chapter-6 {
+      position: relative;
+      min-height: 100vh;
+      border-top: 1px solid #1f2937;
+    }
+
+    .chapter-6 .narration-code { max-width: 52ch; }
+
+    #ch6-cards {
+      padding: 2rem;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+      flex-direction: column;
+    }
+
+    #ch6-cards .post-card {
+      width: 100%;
+      opacity: 1;
+      transform: none;
+      cursor: pointer;
+      transition: outline 0.12s, opacity 0.2s;
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+
+    #ch6-cards .post-card.selected {
+      outline-color: var(--accent, #818cf8);
+    }
+
+    /* Edit bar — slides up from below the cards on stage "try it" */
+    .ch6-edit-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      background: #111827;
+      border: 1px solid #374151;
+      border-radius: 8px;
+      margin-top: 4px;
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 0.15s, transform 0.15s;
+    }
+
+    .ch6-edit-bar.visible {
+      opacity: 1;
+      transform: none;
+      pointer-events: auto;
+    }
+
+    .ch6-edit-label {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 10px;
+      color: var(--accent, #818cf8);
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+
+    .ch6-edit-input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid #374151;
+      color: #f3f4f6;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      font-weight: 500;
+      outline: none;
+      padding: 2px 0;
+      transition: border-color 0.15s;
+      min-width: 0;
+    }
+
+    .ch6-edit-input:focus { border-bottom-color: var(--accent, #818cf8); }
+
+    /* Chapter 7 — extras (default render, error state) */
+    .chapter-7 {
+      position: relative;
+      min-height: 100vh;
+      border-top: 1px solid #1f2937;
+    }
+
+    .chapter-7 .narration-code { max-width: 52ch; }
+
+    #ch7-cards {
+      padding: 2rem;
+      align-items: stretch;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* Default JSON render cards — accented left rail. */
+    #ch7-cards .dyn-default {
+      border: 1px solid #1f2937;
+      border-left: 3px solid var(--accent, #10b981);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: color-mix(in srgb, var(--accent, #10b981) 4%, transparent);
+      color: #cbd5e1;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #ch7-cards .dyn-default.visible { opacity: 1; transform: none; }
+
+    /* Error-state fallback for a broken record= path. */
+    #ch7-cards [data-dyn-state="error"] {
+      display: block;
+      border: 1px dashed color-mix(in srgb, var(--accent, #10b981) 60%, #1f2937);
+      border-radius: 10px;
+      padding: 18px 20px;
+      background: color-mix(in srgb, var(--accent, #10b981) 6%, transparent);
+      color: #e5e7eb;
+      font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    #ch7-cards [data-dyn-state="error"]::before {
+      content: '⚠ data-dyn-state="error"';
+      display: block;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      color: var(--accent, #10b981);
+      margin-bottom: 6px;
+    }
+    #ch7-cards [data-dyn-state="error"]::after {
+      content: 'record="./nope.json" — file not found. The root survived; style this fallback however you like.';
+      display: block;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body class="dark">
+
+<!-- Title card -->
+<section class="title-card">
+  <div class="title-card-inner">
+    <h1>What is <em>Dyn</em>?</h1>
+    <p>Templating that fits inside your HTML. You bring the JSON. You bring the template. Dyn is the one attribute that ties them together.</p>
+    <p class="title-card-footnote">No build step. No virtual DOM. No bundle. Just HTML that knows how to read data.</p>
+  </div>
+  <div class="scroll-hint">scroll ↓</div>
+</section>
+
+<div class="layout chapter chapter-1">
+
+  <!-- LEFT: scroll-driven code animation -->
+  <div class="col-code">
+    <div class="scroll-track">
+      <div class="sticky-code">
+
+        <!-- Ingredient stages: big narration + filename, rendered by the
+             Narration plate (same as Ch2-6). The empty code/js slots hide
+             via :empty CSS, so only the title + caption show. -->
+        <div id="narration" class="left-view narration">
+          <div>
+            <div class="narration-mount" id="ch1-narration"></div>
+          </div>
+        </div>
+
+        <!-- Tag animation stages -->
+        <div id="tag" class="left-view">
+
+          <div class="line">
+            <span class="c-p">&lt;</span><span class="c-t">div</span><span class="c-p" id="close-inline">/&gt;</span>
+          </div>
+
+          <div class="line attr-line" id="line-dyn">
+            <span class="c-a">dyn</span><span id="dyn-assign"><span class="c-p">="</span><span class="c-v" id="dyn-val"></span><span class="c-p">"</span></span>
+          </div>
+
+          <div class="line attr-line" id="line-record">
+            <span class="c-a">record</span><span class="c-p">="</span><span class="c-v">./posts.json</span><span class="c-p">"</span>
+          </div>
+
+          <div class="line attr-line" id="line-plate">
+            <span class="c-a">plate</span><span class="c-p">="</span><span class="c-v">./PostCard.html</span><span class="c-p">"</span>
+          </div>
+
+          <div class="line" id="line-close">
+            <span class="c-p">/&gt;</span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- One 100vh detent per stage. Generated-looking by design; JS reads count. -->
+      <div class="stage-anchor" data-stage="0"></div>
+      <div class="stage-anchor" data-stage="1"></div>
+      <div class="stage-anchor" data-stage="2"></div>
+      <div class="stage-anchor" data-stage="3"></div>
+      <div class="stage-anchor" data-stage="4"></div>
+      <div class="stage-anchor" data-stage="5"></div>
+      <div class="stage-anchor" data-stage="6"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT: layered preview -->
+  <div class="col-preview">
+    <div class="preview-panel" id="preview-panel">
+
+      <div class="source-layer" id="source-layer"></div>
+
+      <div class="cards-layer" id="cards-layer">
+        <div class="preview-empty" id="preview-empty">nothing rendered yet</div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Chapters 2–6: shell rendered via ChapterShell plate. Each chapter's per-num
+     ids (ch2-cards, ch2-chips, ch3-code, ch4-js, …) are produced by the plate
+     so the renderChX functions in main.js can reach them after scan. -->
+<div id="chapters-root" dyn="0...n" record="./data/chapters.json" filter="arrowChapters" plate="./templates/ChapterShell.html"></div>
+
+<script type="module" src="./main.js"></script>
+
+
+</body>
+</html>

@@ -1,0 +1,29 @@
+<section class="chapter chapter-{{num}}" id="chapter-{{num}}">
+  <span hidden>{{num}}</span>
+  <div class="layout">
+    <div class="col-code">
+      <div class="chapter-sticky">
+        <div class="left-view narration active">
+          <div>
+            <div class="narration-kicker">{{kicker}}</div>
+            <div class="narration-mount" id="ch{{num}}-narration"></div>
+            <div class="chapter-chips" id="ch{{num}}-chips"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-preview">
+      <div class="preview-panel" id="ch{{num}}-panel">
+        <div class="source-layer" id="ch{{num}}-source"></div>
+        <div class="cards-layer" id="ch{{num}}-cards"></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="chapter-arrow chapter-arrow-prev" id="ch{{num}}-prev" aria-label="Previous">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
+  </button>
+  <button class="chapter-arrow chapter-arrow-next" id="ch{{num}}-next" aria-label="Next">
+    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+  </button>
+</section>

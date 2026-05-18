@@ -1,6 +1,7 @@
 // Public API
 export { Dyn } from './Dyn';
 export { DynHtmlRenderer } from './DynHtmlRenderer';
+export { DynLive } from './DynLive';
 
 // Types
 export type {
