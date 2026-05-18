@@ -37,22 +37,66 @@ export class DynPlate {
     return id;
   }
 
-  async parse(htmlElement: HTMLElement): Promise<ParsedPlate> {
+  /**
+   * Load the plate HTML (URL fetch or in-page #selector) into the host's
+   * innerHTML. Returns the resolved plate reference (for downstream scope
+   * resolution) or null if the host had no plate= attribute.
+   */
+  private async loadPlateInto(htmlElement: HTMLElement): Promise<string | null> {
     let plateAttributeValue = htmlElement.getAttribute('plate');
-    if (plateAttributeValue) {
-      plateAttributeValue = this.alias.FetchOrSetAliasIfApplicable(plateAttributeValue);
-      if (plateAttributeValue[0] === '#') {
-        const template = document.querySelector(plateAttributeValue) as HTMLElement | null;
-        if (template) {
-          template.style.display = 'none';
-          htmlElement.innerHTML = template.innerHTML;
-        }
-      } else {
-        htmlElement.innerHTML = await new DynStream(plateAttributeValue, DynStreamTypes.PLATE, this.ctx.streamCache).Get();
+    if (!plateAttributeValue) return null;
+    plateAttributeValue = this.alias.FetchOrSetAliasIfApplicable(plateAttributeValue);
+    if (plateAttributeValue[0] === '#') {
+      const template = document.querySelector(plateAttributeValue) as HTMLElement | null;
+      if (template) {
+        template.style.display = 'none';
+        htmlElement.innerHTML = template.innerHTML;
+      }
+    } else {
+      htmlElement.innerHTML = await new DynStream(
+        plateAttributeValue,
+        DynStreamTypes.PLATE,
+        this.ctx.streamCache,
+      ).Get();
+    }
+    return plateAttributeValue;
+  }
+
+  /**
+   * Load a plate without binding records. Used for `plate=` with no
+   * `record=` — the plate's HTML is dropped into the host as-is, with CSS
+   * scoping applied so any <style>/<link> inside doesn't leak globally.
+   *
+   * Sub-dyns inside the loaded plate are NOT snapshotted here — the
+   * recursive scanner picks them up naturally once this returns.
+   */
+  async loadOnly(htmlElement: HTMLElement): Promise<void> {
+    const plateRef = await this.loadPlateInto(htmlElement);
+    const scopeId = this.resolveScopeId(plateRef);
+    this.stampStaticSubtree(htmlElement, scopeId);
+    await this.style.extractAndScope(htmlElement, scopeId);
+  }
+
+  /**
+   * Walk every descendant of `root`, stamping the scope id. Stops at
+   * `[dyn]` boundaries — those elements get the scope (so the parent can
+   * style the container) but their inner content is the sub-dyn's
+   * responsibility once it parses its own plate.
+   */
+  private stampStaticSubtree(root: HTMLElement, scopeId: string): void {
+    for (let i = 0; i < root.children.length; i++) {
+      const child = root.children[i] as HTMLElement;
+      stampScope(child, scopeId);
+      if (!child.hasAttribute('dyn')) {
+        this.stampStaticSubtree(child, scopeId);
       }
     }
+  }
 
-    const scopeId = this.resolveScopeId(plateAttributeValue);
+  async parse(htmlElement: HTMLElement): Promise<ParsedPlate> {
+    const plateRef = await this.loadPlateInto(htmlElement);
+
+    const scopeId = this.resolveScopeId(plateRef);
     const plateKey = generateGUID();
     const tokenMap: Record<string, PlateObjItem> = {};
     const subDyns: HTMLElement[] = [];

@@ -53,18 +53,6 @@ export class DynNode {
     return this.HtmlNode;
   }
 
-  async Rerender(): Promise<void> {
-    await this.Pair.Rerender();
-  }
-
-  GetLiveAlias(): string | null {
-    return this.Pair.Record.LiveAlias;
-  }
-
-  GetHtmlNode(): HTMLElement {
-    return this.HtmlNode;
-  }
-
   private addParent(parentDyn: DynNode): void {
     this.ParentNode = parentDyn;
   }
